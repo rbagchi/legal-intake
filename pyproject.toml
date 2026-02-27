@@ -3,7 +3,7 @@ name = "legal-intake"
 version = "0.1.0"
 description = "Multi-agent legal intake system with ReACT pipeline"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
@@ -29,6 +29,9 @@ dev = [
     "jupyter>=1.1.0",
     "nbstripout>=0.8.0",
     "ruff>=0.8.0",
+    "ty>=0.0.19",
+    "radon>=6.0.1",
+    "papermill>=2.7.0",
 ]
 
 [build-system]
@@ -40,7 +43,7 @@ packages = ["src/legal_intake"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

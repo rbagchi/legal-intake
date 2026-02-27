@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 1 Complete
+## Status: Milestone 1 Complete, Ready for Milestone 2
 
 ---
 
@@ -9,7 +9,7 @@
 ### Milestone 1: Project Foundation & Schemas
 - [x] 1.1 Project Setup
   - [x] Create `pyproject.toml` with uv
-  - [x] Create `.python-version`
+  - [x] Create `.python-version` (Python 3.13)
   - [x] Run `uv sync`
 - [x] 1.2 Directory Structure
 - [x] 1.3 Core Schemas
@@ -21,12 +21,18 @@
   - [x] `DomainDescription` - LLM-friendly domain descriptions for classification
 - [x] 1.4 Schema Tests
   - [x] 16 tests passing for all schemas
-- [x] Code quality: ruff, black, all tests pass
+- [x] 1.5 Hygiene Tests
+  - [x] pytest, ruff, black, ty, radon checks
+  - [x] Complexity analysis (no C or worse methods)
+- [x] 1.6 Demo Notebook
+  - [x] `notebooks/01_schemas_demo.ipynb` runs via papermill
 
 **Key Design Decisions**:
+- Python 3.13 for modern features
 - Agents are decoupled from domain specifics via `PhaseConfig` and `DomainPhaseConfig`
 - Domain classification uses LLM (not string matching) - DumbLLM uses keywords for tests only
 - `DomainDescription` provides summaries for LLM to make informed classification choices
+- Testing strategy: test each agent stage in isolation before integration
 
 ---
 

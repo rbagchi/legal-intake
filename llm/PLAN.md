@@ -30,12 +30,18 @@
 - **Documentation**: Jupyter notebooks at each milestone for review
 - **Test-Driven Development**: Write tests first when possible, then implement
 
+### Testing Strategy
+Each agent stage is tested in isolation before integration:
+1. **Unit Tests**: Test each agent with DumbLLM (no external API calls)
+2. **Integration Tests**: Test each agent with real LLM facade
+3. **Pipeline Tests**: Test full workflow only after all stages pass individually
+
 ### Commit Workflow
 Before each commit:
 1. Run all tests: `uv run pytest tests/ -v`
 2. Run ruff: `uv run ruff check src/ tests/ --fix`
 3. Run black: `uv run black src/ tests/`
-4. Re-run tests to verify
+4. Re-run tests to verify (warnings must be resolved)
 5. Update STATE.md
 6. Commit with descriptive message
 

@@ -1,11 +1,16 @@
 """Complete legal intake schema."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
 from legal_intake.schemas.contact import ContactInfo
 from legal_intake.schemas.legal_issue import LegalIssue
+
+
+def _utc_now() -> datetime:
+    """Get current UTC time."""
+    return datetime.now(UTC)
 
 
 class LegalIntake(BaseModel):
@@ -20,7 +25,7 @@ class LegalIntake(BaseModel):
         default_factory=dict, description="Domain-specific data"
     )
     created_at: datetime = Field(
-        default_factory=datetime.utcnow, description="Session creation time"
+        default_factory=_utc_now, description="Session creation time"
     )
     completed_at: datetime | None = Field(
         default=None, description="When intake was completed"
