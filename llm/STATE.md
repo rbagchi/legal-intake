@@ -35,6 +35,7 @@
   - [x] 16 DumbLLM tests (test_dumb_llm.py)
   - [x] Total: 45 tests passing
 - [x] 2.5 Complexity refactored (all methods below C complexity)
+- [x] 2.6 Demo Notebook: `notebooks/02_state_demo.ipynb` (runs via papermill)
 
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)

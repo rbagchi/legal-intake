@@ -199,7 +199,9 @@ class DumbLLM(BaseLLM):
             if state:
                 result["state"] = state
         if "deposit_amount" in fields:
-            amounts = re.findall(r"\$?([\d,]+)", text)
+            amounts = re.findall(r"\$([\d,]+)", text)
+            if not amounts:
+                amounts = re.findall(r"([\d,]+)\s*dollars?", text, re.IGNORECASE)
             if amounts:
                 result["deposit_amount"] = float(amounts[0].replace(",", ""))
         for field in BOOL_FIELDS:
