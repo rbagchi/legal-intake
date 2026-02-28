@@ -24,7 +24,7 @@ class LLMConfig(BaseModel):
     """Configuration for LLM calls."""
 
     provider: str = "nvidia"
-    model: str = "kimi-k2"
+    model: str = "moonshotai/kimi-k2-instruct"
     temperature: float = 0.7
     max_tokens: int = 2048
     top_p: float = 1.0

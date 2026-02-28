@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 7 Complete, Ready for Milestone 8
+## Status: Milestone 8 Complete, Ready for Milestone 9
 
 ---
 
@@ -136,6 +136,27 @@
 - [x] Total: 212 tests passing
 - [x] 7.4 Demo Notebook: `notebooks/07_database_demo.ipynb`
 
+### Milestone 8: LLM Facade & Rate Limiting
+- [x] 8.1 Rate Limiter (`src/legal_intake/llm/rate_limiter.py`)
+- [x] Token bucket algorithm with SQLite persistence
+- [x] Configurable requests per minute (default: 5)
+- [x] Configurable requests per session (default: 100)
+- [x] Async `acquire()` method with timeout
+- [x] `try_acquire()` for non-blocking acquisition
+- [x] `get_status()` for monitoring
+- [x] 8.2 LLM Facade (`src/legal_intake/llm/facade.py`)
+- [x] `LLMFacade(BaseLLM)` - implements same interface as DumbLLM
+- [x] OpenAI-compatible client (supports NVIDIA NIM, Groq, OpenAI)
+- [x] Built-in rate limiting
+- [x] Retry logic with exponential backoff (tenacity)
+- [x] Context extraction from ConversationState
+- [x] Configurable model: `moonshotai/kimi-k2-instruct` (NVIDIA default)
+- [x] 8.3 Tests
+- [x] 21 rate limiter tests (test_rate_limiter.py)
+- [x] 15 LLM facade tests (test_llm_facade.py)
+- [x] Total: 246 tests passing (34 new tests)
+- [x] 8.4 Demo Notebook: `notebooks/08_llm_demo.ipynb`
+
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
@@ -147,25 +168,18 @@
 - ReACT agent is a single class, not separate classes per phase
 - Reasoning trace available for debugging (enable with `AgentConfig(enable_reasoning_trace=True)`)
 - Added `debug_state()` and `debug_agent_trace()` helpers in tests for visibility
+- Rate limiter uses token bucket with SQLite persistence for durability
+- LLMFacade and DumbLLM both implement BaseLLM for swappability
 
 ---
 
 ## In Progress
 
-None. Ready for Milestone 7.
+None. Ready for Milestone 9.
 
 ---
 
 ## Upcoming
-
-### Milestone 7: Database Layer
-- SQLite models and repository
-- Notebook: `notebooks/07_database_demo.ipynb`
-
-### Milestone 8: LLM Facade & Rate Limiting
-- Real LLM integration
-- Rate limiting
-- Notebook: `notebooks/08_llm_demo.ipynb`
 
 ### Milestone 9: API Layer
 - FastAPI endpoints
@@ -194,3 +208,5 @@ None.
 - Each milestone has a runnable Jupyter notebook for review
 - DumbLLM/DumbUser for deterministic unit tests
 - Real LLM only for integration tests and demos
+- NVIDIA NIM uses OpenAI-compatible API with base_url override
+- Default model is `moonshotai/kimi-k2-instruct` for NVIDIA NIM
