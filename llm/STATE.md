@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 5 Complete, Ready for Milestone 6
+## Status: Milestone 6 Complete, Ready for Milestone 7
 
 ---
 
@@ -105,6 +105,19 @@
 - [x] Total: 171 tests passing (39 new tests)
 - [x] 5.6 Demo Notebook: `notebooks/05_agents_demo.ipynb`
 
+### Milestone 6: LangGraph Pipeline
+- [x] 6.1 Pipeline Module (`src/legal_intake/pipeline/`)
+- [x] `create_intake_pipeline()` - creates compiled StateGraph
+- [x] `IntakePipeline` class - high-level interface for running intake
+- [x] `run_intake()` - convenience function for starting sessions
+- [x] Phase nodes: contact, classification, domain, review, complete
+- [x] Conditional edges for phase routing based on completion
+- [x] `_get_missing_for_phase()` - helper for routing logic
+- [x] 6.2 Tests
+- [x] 21 pipeline tests (test_pipeline.py)
+- [x] Total: 192 tests passing
+- [x] 6.3 Demo Notebook: `notebooks/06_pipeline_demo.ipynb`
+
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
@@ -121,15 +134,11 @@
 
 ## In Progress
 
-None. Ready for Milestone 6.
+None. Ready for Milestone 7.
 
 ---
 
 ## Upcoming
-
-### Milestone 6: LangGraph Pipeline
-- StateGraph orchestration
-- Notebook: `notebooks/06_pipeline_demo.ipynb`
 
 ### Milestone 7: Database Layer
 - SQLite models and repository
