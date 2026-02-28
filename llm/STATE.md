@@ -175,8 +175,9 @@
 - [x] Health endpoint bypasses rate limit
 - [x] 9.4 Tests
 - [x] 12 API tests (test_api.py)
-- [x] Total: 258 tests passing (12 new tests)
+- [x] Total: 259 tests passing (13 new tests)
 - [x] 9.5 Demo Notebook: `notebooks/09_api_demo.ipynb`
+- [x] 9.6 Rate limiter fix - waits for token (30s timeout) instead of failing fast
 
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
@@ -191,6 +192,7 @@
 - Added `debug_state()` and `debug_agent_trace()` helpers in tests for visibility
 - Rate limiter uses token bucket with SQLite persistence for durability
 - LLMFacade and DumbLLM both implement BaseLLM for swappability
+- Rate limiter waits for token (30s) instead of failing fast to avoid API flooding
 - API uses FastAPI dependency injection for repository
 - Agent responses come from `agent_response.content` (not hardcoded messages)
 - TestClient context manager ensures lifespan runs for tests
@@ -199,15 +201,11 @@
 
 ## In Progress
 
-None. Ready for Milestone 9.
+None. Ready for Milestone 10.
 
 ---
 
 ## Upcoming
-
-### Milestone 9: API Layer
-- FastAPI endpoints
-- Notebook: `notebooks/09_api_demo.ipynb`
 
 ### Milestone 10: LlamaUser Simulator
 - Groq integration with personalities
