@@ -155,9 +155,7 @@ def get_field_extraction_hints(phase: str, domain: str | None = None) -> dict[st
     return {f.name: f.extraction_hint for f in fields if f.extraction_hint}
 
 
-def is_field_valid_for_phase(
-    field_name: str, phase: str, domain: str | None = None
-) -> bool:
+def is_field_valid_for_phase(field_name: str, phase: str, domain: str | None = None) -> bool:
     """Check if a field belongs to a phase.
 
     Args:

@@ -151,9 +151,7 @@ class TestFullPipeline:
             response, state = await agent.process_turn(state, user_message)
             turn += 1
 
-        assert (
-            state["phase"] == AgentPhase.COMPLETE or state["phase"] == AgentPhase.REVIEW
-        )
+        assert state["phase"] == AgentPhase.COMPLETE or state["phase"] == AgentPhase.REVIEW
         assert len(state["contact_data"]) >= 3
         assert "issue_summary" in state["issue_data"]
 

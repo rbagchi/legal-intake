@@ -78,9 +78,7 @@ def transition_phase(state: ConversationState) -> ConversationState:
         AgentPhase.COMPLETE,
     ]
 
-    current_idx = (
-        phase_order.index(current_phase) if current_phase in phase_order else 0
-    )
+    current_idx = phase_order.index(current_phase) if current_phase in phase_order else 0
 
     if current_idx < len(phase_order) - 1:
         new_state["phase"] = phase_order[current_idx + 1]

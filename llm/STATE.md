@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 9 Complete, Ready for Milestone 10
+## Status: Milestone 10 Complete, Ready for Milestone 11
 
 ---
 
@@ -179,6 +179,21 @@
 - [x] 9.5 Demo Notebook: `notebooks/09_api_demo.ipynb`
 - [x] 9.6 Rate limiter fix - waits for token (30s timeout) instead of failing fast
 
+### Milestone 10: LlamaUser Simulator
+- [x] 10.1 LlamaUser Implementation (`src/legal_intake/simulator/llama_user.py`)
+- [x] Groq API integration with OpenAI-compatible client
+- [x] `PersonalityType` StrEnum (INFORMED, CONFUSED, SUSPICIOUS, RAMBLING, HOSTILE)
+- [x] Personality system prompts for realistic user simulation
+- [x] `UserProfileData` class for user information
+- [x] `LlamaUser` class with `start_conversation()` and `respond()` methods
+- [x] Conversation history tracking
+- [x] `create_llama_user()` factory function
+- [x] 10.2 Tests
+- [x] 17 LlamaUser tests (test_llama_user.py)
+- [x] 14 unit tests passing, 3 integration tests skipped (require API key)
+- [x] Total: 273 tests passing (14 new tests)
+- [x] 10.3 Demo Notebook: `notebooks/10_llama_user_demo.ipynb`
+
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
@@ -196,20 +211,18 @@
 - API uses FastAPI dependency injection for repository
 - Agent responses come from `agent_response.content` (not hardcoded messages)
 - TestClient context manager ensures lifespan runs for tests
+- LlamaUser uses StrEnum for personality types (Python 3.11+)
+- LlamaUser personality prompts define behavior for realistic simulation
 
 ---
 
 ## In Progress
 
-None. Ready for Milestone 10.
+None. Ready for Milestone 11.
 
 ---
 
 ## Upcoming
-
-### Milestone 10: LlamaUser Simulator
-- Groq integration with personalities
-- Notebook: `notebooks/10_llama_user_demo.ipynb`
 
 ### Milestone 11: Final Integration
 - End-to-end demo

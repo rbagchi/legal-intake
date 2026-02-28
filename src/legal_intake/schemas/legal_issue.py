@@ -123,6 +123,4 @@ class LegalIssue(BaseModel):
 
     issue_summary: str = Field(description="Brief summary of the legal issue")
     legal_domain: LegalDomain = Field(description="Classified legal domain")
-    domain_confirmed: bool = Field(
-        default=False, description="Whether user confirmed the domain"
-    )
+    domain_confirmed: bool = Field(default=False, description="Whether user confirmed the domain")

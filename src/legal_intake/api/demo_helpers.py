@@ -27,9 +27,7 @@ def run_api_demo_sync(demo_func: Callable) -> None:
     # Use a file-based SQLite database for thread safety
     db_file = f"/tmp/demo_{uuid.uuid4().hex}.db"
 
-    engine = create_engine(
-        f"sqlite:///{db_file}", connect_args={"check_same_thread": False}
-    )
+    engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
 
     # Create tables
     Base.metadata.create_all(engine)
@@ -40,9 +38,7 @@ def run_api_demo_sync(demo_func: Callable) -> None:
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=".*Event loop is closed.*")
-        warnings.filterwarnings(
-            "ignore", message=".*Task exception was never retrieved.*"
-        )
+        warnings.filterwarnings("ignore", message=".*Task exception was never retrieved.*")
 
         client = TestClient(app)
         try:

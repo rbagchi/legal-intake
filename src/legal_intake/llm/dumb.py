@@ -96,9 +96,7 @@ class DumbLLM(BaseLLM):
         super().__init__(config)
         self.call_count = 0
 
-    async def generate(
-        self, prompt: str, state: ConversationState | None = None
-    ) -> LLMResponse:
+    async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
         self.call_count += 1
         if "contact" in prompt.lower() or "name" in prompt.lower():
             response = self._generate_contact_response(state)
@@ -113,15 +111,11 @@ class DumbLLM(BaseLLM):
             tokens_used=len(response.split()),
         )
 
-    async def classify_domain(
-        self, issue_summary: str, domain_descriptions: str
-    ) -> str:
+    async def classify_domain(self, issue_summary: str, domain_descriptions: str) -> str:
         result = _extract_domain_from_text(issue_summary)
         return result or LegalDomain.LANDLORD_TENANT.value
 
-    async def extract_fields(
-        self, text: str, fields: list[str], phase: str
-    ) -> dict[str, Any]:
+    async def extract_fields(self, text: str, fields: list[str], phase: str) -> dict[str, Any]:
         if phase == "contact":
             return self._extract_contact_fields(text, fields)
         if phase == "classification":
@@ -176,9 +170,7 @@ class DumbLLM(BaseLLM):
                 result["preferred_contact"] = contact
         return result
 
-    def _extract_classification_fields(
-        self, text: str, fields: list[str]
-    ) -> dict[str, Any]:
+    def _extract_classification_fields(self, text: str, fields: list[str]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         if "issue_summary" in fields and len(text) > 10:
             result["issue_summary"] = text[:500]

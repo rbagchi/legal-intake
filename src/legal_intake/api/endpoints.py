@@ -87,9 +87,7 @@ async def start_session(
     pipeline = IntakePipeline(llm, config)
 
     if request.initial_message:
-        state, agent_response = await pipeline.process_message(
-            state, request.initial_message
-        )
+        state, agent_response = await pipeline.process_message(state, request.initial_message)
         message = agent_response.content
     else:
         state, agent_response = await pipeline.process_message(state, "")

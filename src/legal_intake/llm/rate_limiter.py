@@ -81,14 +81,10 @@ class RateLimiter:
                     )
                     row = cursor.fetchone()
                     if row:
-                        state = BucketState(
-                            tokens=row[0], last_update=row[1], session_count=row[2]
-                        )
+                        state = BucketState(tokens=row[0], last_update=row[1], session_count=row[2])
                         self._buckets[key] = state
                         return state
-        state = BucketState(
-            tokens=float(self.config.requests_per_minute), last_update=time.time()
-        )
+        state = BucketState(tokens=float(self.config.requests_per_minute), last_update=time.time())
         self._buckets[key] = state
         return state
 

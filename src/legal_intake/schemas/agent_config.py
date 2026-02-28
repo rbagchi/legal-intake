@@ -19,9 +19,7 @@ class DomainDescription(BaseModel):
     name: str = Field(description="Domain identifier")
     display_name: str = Field(description="Human-readable name")
     summary: str = Field(description="Brief description for LLM classification")
-    keywords: list[str] = Field(
-        default_factory=list, description="Keywords for DumbLLM fallback"
-    )
+    keywords: list[str] = Field(default_factory=list, description="Keywords for DumbLLM fallback")
 
 
 class FieldConfig(BaseModel):
@@ -31,12 +29,8 @@ class FieldConfig(BaseModel):
     description: str = Field(description="Human-readable description")
     question: str = Field(description="Question to ask user")
     required: bool = Field(default=True, description="Whether field is required")
-    type: str = Field(
-        default="str", description="Field type (str, int, float, bool, enum)"
-    )
-    enum_values: list[str] | None = Field(
-        default=None, description="Valid values if type is enum"
-    )
+    type: str = Field(default="str", description="Field type (str, int, float, bool, enum)")
+    enum_values: list[str] | None = Field(default=None, description="Valid values if type is enum")
     extraction_hint: str | None = Field(
         default=None, description="Hint for extracting from free text"
     )

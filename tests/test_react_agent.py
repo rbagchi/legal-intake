@@ -51,9 +51,7 @@ def debug_agent_trace(agent: ReActInterviewAgent) -> None:
     """
     trace = agent.get_reasoning_trace()
     if not trace:
-        print(
-            "\n(No reasoning trace - enable with AgentConfig(enable_reasoning_trace=True))"
-        )
+        print("\n(No reasoning trace - enable with AgentConfig(enable_reasoning_trace=True))")
         return
     print("\n=== Reasoning Trace ===")
     for i, step in enumerate(trace, 1):

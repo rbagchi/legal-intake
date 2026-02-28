@@ -14,9 +14,7 @@ class LandlordTenantData(BaseModel):
     has_written_lease: bool | None = Field(
         default=None, description="Whether there was a written lease"
     )
-    has_checklist: bool | None = Field(
-        default=None, description="Whether move-in checklist exists"
-    )
+    has_checklist: bool | None = Field(default=None, description="Whether move-in checklist exists")
     has_photos: bool | None = Field(default=None, description="Whether photos exist")
     landlord_communicating: bool | None = Field(
         default=None, description="Whether landlord is responding"
@@ -27,9 +25,7 @@ class FamilyLawData(BaseModel):
     """Data specific to family law cases."""
 
     state: str = Field(description="State where case would be filed")
-    case_type: str = Field(
-        description="Type of family law case (divorce, custody, etc.)"
-    )
+    case_type: str = Field(description="Type of family law case (divorce, custody, etc.)")
     children_involved: bool | None = Field(
         default=None, description="Whether children are involved"
     )
@@ -55,9 +51,7 @@ class EmploymentLawData(BaseModel):
     state: str = Field(description="State where employment occurred")
     employer_name: str | None = Field(default=None, description="Name of employer")
     issue_type: str | None = Field(default=None, description="Type of employment issue")
-    still_employed: bool | None = Field(
-        default=None, description="Whether still employed"
-    )
+    still_employed: bool | None = Field(default=None, description="Whether still employed")
 
 
 DOMAIN_SCHEMA_MAP: dict[str, type[BaseModel]] = {
@@ -77,6 +71,4 @@ class DomainData(BaseModel):
     """Container for domain-specific data."""
 
     domain: str = Field(description="Legal domain")
-    data: dict[str, Any] = Field(
-        default_factory=dict, description="Domain-specific fields"
-    )
+    data: dict[str, Any] = Field(default_factory=dict, description="Domain-specific fields")

@@ -145,9 +145,7 @@ class ReActInterviewAgent(BaseAgent):
 
         fields_to_extract = missing.copy()
 
-        extracted = await self.llm.extract_fields(
-            user_message, fields_to_extract, phase_str
-        )
+        extracted = await self.llm.extract_fields(user_message, fields_to_extract, phase_str)
 
         self._add_reasoning(
             thought=f"Extracting fields {fields_to_extract} from user message",

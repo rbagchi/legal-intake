@@ -27,9 +27,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         now = time.time()
 
         if client_ip in self._requests:
-            self._requests[client_ip] = [
-                t for t in self._requests[client_ip] if now - t < 60
-            ]
+            self._requests[client_ip] = [t for t in self._requests[client_ip] if now - t < 60]
 
             if len(self._requests[client_ip]) >= self.requests_per_minute:
                 return Response(

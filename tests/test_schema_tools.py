@@ -173,10 +173,7 @@ class TestIsFieldValidForPhase:
 
     def test_valid_domain_field(self):
         """Test valid domain field."""
-        assert (
-            is_field_valid_for_phase("deposit_amount", "domain", "landlord_tenant")
-            is True
-        )
+        assert is_field_valid_for_phase("deposit_amount", "domain", "landlord_tenant") is True
 
     def test_domain_field_without_domain(self):
         """Test domain field check without domain."""

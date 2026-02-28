@@ -121,9 +121,7 @@ class ConversationRepository:
         state["confidence_score"] = session_model.confidence_score
 
         intake_data = (
-            self.session.query(IntakeData)
-            .filter(IntakeData.session_id == session_id)
-            .all()
+            self.session.query(IntakeData).filter(IntakeData.session_id == session_id).all()
         )
 
         for item in intake_data:
@@ -208,9 +206,7 @@ class ConversationRepository:
         if not session_model:
             return False
 
-        self.session.query(IntakeData).filter(
-            IntakeData.session_id == session_id
-        ).delete()
+        self.session.query(IntakeData).filter(IntakeData.session_id == session_id).delete()
 
         self.session.query(ConversationMessage).filter(
             ConversationMessage.session_id == session_id

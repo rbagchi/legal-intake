@@ -117,19 +117,11 @@ def calculate_completion_percent(state: ConversationState) -> float:
     ]
     current_idx = phase_order.index(phase) if phase in phase_order else 0
 
-    base = sum(
-        PHASE_WEIGHTS.get(p.value, 0)
-        for i, p in enumerate(phase_order)
-        if i < current_idx
-    )
+    base = sum(PHASE_WEIGHTS.get(p.value, 0) for i, p in enumerate(phase_order) if i < current_idx)
 
     missing = get_missing_fields_for_phase(state)
     phase_weight = PHASE_WEIGHTS.get(phase.value, 25)
-    total = (
-        len(missing) + len(state.get("contact_data", {}))
-        if phase == AgentPhase.CONTACT
-        else 3
-    )
+    total = len(missing) + len(state.get("contact_data", {})) if phase == AgentPhase.CONTACT else 3
     filled = total - len(missing) if total > 0 else 0
     progress = (filled / total * phase_weight) if total > 0 else 0
 

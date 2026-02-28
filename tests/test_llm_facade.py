@@ -113,9 +113,7 @@ class TestLLMFacadeClassifyDomain:
         facade = LLMFacade()
         with patch.object(facade, "generate") as mock_gen:
             mock_gen.return_value = LLMResponse(content="landlord_tenant")
-            result = await facade.classify_domain(
-                "My landlord won't return deposit", "domains..."
-            )
+            result = await facade.classify_domain("My landlord won't return deposit", "domains...")
             assert result == "landlord_tenant"
 
     @pytest.mark.asyncio
@@ -221,9 +219,7 @@ class TestLLMFacadeClose:
             mock_response.choices[0].message.content = "test"
             mock_response.choices[0].finish_reason = "stop"
             mock_response.usage.total_tokens = 10
-            mock_client.return_value.chat.completions.create = AsyncMock(
-                return_value=mock_response
-            )
+            mock_client.return_value.chat.completions.create = AsyncMock(return_value=mock_response)
             await facade.generate("test1")
             await facade.generate("test2")
         assert facade.call_count == 2

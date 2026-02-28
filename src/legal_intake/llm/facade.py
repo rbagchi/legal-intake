@@ -56,9 +56,7 @@ class LLMFacade(BaseLLM):
             return settings.groq_api_key
         return settings.openai_api_key
 
-    async def generate(
-        self, prompt: str, state: ConversationState | None = None
-    ) -> LLMResponse:
+    async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
         """Generate response from LLM with rate limiting.
 
         Waits for rate limit token if necessary to avoid API flooding.
@@ -76,9 +74,7 @@ class LLMFacade(BaseLLM):
         except Exception as e:
             return LLMResponse(content=f"Error: {e}", finish_reason="error")
 
-    async def _call_api(
-        self, messages: list[ChatCompletionMessageParam]
-    ) -> LLMResponse:
+    async def _call_api(self, messages: list[ChatCompletionMessageParam]) -> LLMResponse:
         """Make API call to LLM provider."""
         client = self._get_client()
         self._call_count += 1
@@ -120,9 +116,7 @@ class LLMFacade(BaseLLM):
             parts.append(f"Issue: {json.dumps(state['issue_data'], default=str)}")
         return "\n".join(parts) if parts else ""
 
-    async def classify_domain(
-        self, issue_summary: str, domain_descriptions: str
-    ) -> str:
+    async def classify_domain(self, issue_summary: str, domain_descriptions: str) -> str:
         """Classify legal domain using LLM."""
         prompt = (
             f"Classify this legal issue into one of these domains: "
@@ -133,9 +127,7 @@ class LLMFacade(BaseLLM):
         response = await self.generate(prompt)
         return response.content.strip().lower()
 
-    async def extract_fields(
-        self, text: str, fields: list[str], phase: str
-    ) -> dict[str, Any]:
+    async def extract_fields(self, text: str, fields: list[str], phase: str) -> dict[str, Any]:
         """Extract structured fields from text."""
         field_list = ", ".join(fields)
         prompt = f"""Extract the following fields from this text: {field_list}

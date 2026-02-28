@@ -166,9 +166,7 @@ FIELD_VALIDATORS: dict[str, Any] = {
 }
 
 
-def validate_field_value(
-    field_name: str, value: Any, phase: str = "contact"
-) -> tuple[bool, str]:
+def validate_field_value(field_name: str, value: Any, phase: str = "contact") -> tuple[bool, str]:
     """Validate a single field value.
 
     Args:
@@ -260,9 +258,7 @@ def validate_issue_data(data: dict[str, Any]) -> tuple[bool, dict[str, str]]:
         return False, {"_schema": str(e)}
 
 
-def validate_domain_data(
-    domain: str, data: dict[str, Any]
-) -> tuple[bool, dict[str, str]]:
+def validate_domain_data(domain: str, data: dict[str, Any]) -> tuple[bool, dict[str, str]]:
     """Validate domain-specific data.
 
     Args:

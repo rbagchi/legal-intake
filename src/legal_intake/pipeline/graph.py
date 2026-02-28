@@ -56,9 +56,7 @@ def _get_missing_for_phase(state: ConversationState, phase: AgentPhase) -> list[
     return []
 
 
-def create_intake_pipeline(
-    llm: BaseLLM, config: AgentConfig | None = None
-) -> CompiledStateGraph:
+def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> CompiledStateGraph:
     """Create the intake pipeline graph.
 
     Args:

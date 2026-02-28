@@ -15,6 +15,4 @@ class ContactInfo(BaseModel):
     preferred_contact: Literal["email", "phone", "sms"] = Field(
         default="email", description="Preferred contact method"
     )
-    preferred_time: str | None = Field(
-        default=None, description="Preferred contact time"
-    )
+    preferred_time: str | None = Field(default=None, description="Preferred contact time")
