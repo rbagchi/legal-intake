@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from openai import AsyncOpenAI
+from openai.types.chat import ChatCompletionMessageParam
 
 from legal_intake.core.config import settings
 
@@ -129,7 +130,7 @@ class LlamaUser:
         self.model = model
         self._api_key = api_key or settings.groq_api_key
         self._client: AsyncOpenAI | None = None
-        self.conversation_history: list[dict[str, str]] = []
+        self.conversation_history: list[ChatCompletionMessageParam] = []
         self.turn_count = 0
 
     def _get_client(self) -> AsyncOpenAI:
@@ -173,7 +174,9 @@ IMPORTANT RULES:
         self.turn_count += 1
         client = self._get_client()
 
-        messages = [{"role": "system", "content": self._build_system_prompt()}]
+        messages: list[ChatCompletionMessageParam] = [
+            {"role": "system", "content": self._build_system_prompt()}
+        ]
         for msg in self.conversation_history:
             messages.append(msg)
         messages.append({"role": "user", "content": f"Assistant: {agent_message}"})
@@ -206,9 +209,10 @@ IMPORTANT RULES:
 You are starting a conversation with a legal intake assistant.
 Send your first message seeking help. Keep it brief - 1-2 sentences."""
 
+        messages: list[ChatCompletionMessageParam] = [{"role": "system", "content": system_prompt}]
         response = await client.chat.completions.create(
             model=self.model,
-            messages=[{"role": "system", "content": system_prompt}],
+            messages=messages,
             temperature=0.9,
             max_tokens=100,
         )
@@ -225,7 +229,7 @@ Send your first message seeking help. Keep it brief - 1-2 sentences."""
         self.conversation_history = []
         self.turn_count = 0
 
-    def get_conversation_log(self) -> list[dict[str, str]]:
+    def get_conversation_log(self) -> list[ChatCompletionMessageParam]:
         """Get the full conversation log."""
         return list(self.conversation_history)
 
