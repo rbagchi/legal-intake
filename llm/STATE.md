@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 8 Complete, Ready for Milestone 9
+## Status: Milestone 9 Complete, Ready for Milestone 10
 
 ---
 
@@ -157,6 +157,27 @@
 - [x] Total: 246 tests passing (34 new tests)
 - [x] 8.4 Demo Notebook: `notebooks/08_llm_demo.ipynb`
 
+### Milestone 9: API Layer
+- [x] 9.1 FastAPI App (`src/legal_intake/api/app.py`)
+- [x] `create_app()` - application factory with lifespan
+- [x] CORS middleware
+- [x] Rate limiting middleware
+- [x] OpenAPI documentation
+- [x] 9.2 API Endpoints (`src/legal_intake/api/endpoints.py`)
+- [x] `POST /session/start` - start new intake session
+- [x] `POST /session/{id}/message` - send message to agent
+- [x] `GET /session/{id}` - get session status
+- [x] `DELETE /session/{id}` - delete session
+- [x] `GET /health` - health check
+- [x] 9.3 Rate Limit Middleware (`src/legal_intake/api/middleware.py`)
+- [x] In-memory rate limiting by client IP
+- [x] Configurable requests per minute
+- [x] Health endpoint bypasses rate limit
+- [x] 9.4 Tests
+- [x] 12 API tests (test_api.py)
+- [x] Total: 258 tests passing (12 new tests)
+- [x] 9.5 Demo Notebook: `notebooks/09_api_demo.ipynb`
+
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
@@ -170,6 +191,9 @@
 - Added `debug_state()` and `debug_agent_trace()` helpers in tests for visibility
 - Rate limiter uses token bucket with SQLite persistence for durability
 - LLMFacade and DumbLLM both implement BaseLLM for swappability
+- API uses FastAPI dependency injection for repository
+- Agent responses come from `agent_response.content` (not hardcoded messages)
+- TestClient context manager ensures lifespan runs for tests
 
 ---
 

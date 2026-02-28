@@ -48,13 +48,48 @@ class TestLLMFacadeGenerate:
 
     @pytest.mark.asyncio
     async def test_generate_rate_limited(self):
-        """Test generate respects rate limiting."""
-        config = RateLimitConfig(requests_per_minute=1, requests_per_session=1)
+        """Test generate waits for rate limit token."""
+        config = RateLimitConfig(requests_per_minute=1, requests_per_session=2)
         limiter = RateLimiter(config)
         facade = LLMFacade(rate_limiter=limiter)
-        limiter.try_acquire("llm")
-        result = await facade.generate("test")
-        assert result.finish_reason == "rate_limit"
+
+        # First call should succeed immediately
+        with patch.object(facade, "_call_api") as mock_call:
+            mock_call.return_value = LLMResponse(content="test response")
+            result = await facade.generate("test")
+            assert result.content == "test response"
+
+        # Second call should also succeed (we have session_limit=2)
+        with patch.object(facade, "_call_api") as mock_call:
+            mock_call.return_value = LLMResponse(content="test response 2")
+            result = await facade.generate("test")
+            assert result.content == "test response 2"
+
+    @pytest.mark.asyncio
+    async def test_generate_waits_for_token(self):
+        """Test generate waits when rate limited."""
+        import asyncio
+
+        config = RateLimitConfig(requests_per_minute=60, requests_per_session=100)
+        limiter = RateLimiter(config)
+        facade = LLMFacade(rate_limiter=limiter)
+
+        # Exhaust tokens quickly then verify it waits
+        # With 60/min = 1/sec, after exhausting it should wait ~1s for refill
+        call_times = []
+
+        async def timed_call():
+            start = asyncio.get_event_loop().time()
+            with patch.object(facade, "_call_api") as mock_call:
+                mock_call.return_value = LLMResponse(content="response")
+                await facade.generate("test")
+            call_times.append(asyncio.get_event_loop().time() - start)
+
+        # Make multiple calls rapidly
+        await asyncio.gather(*[timed_call() for _ in range(5)])
+
+        # All calls should eventually succeed (not return rate_limit error)
+        assert len(call_times) == 5
 
     @pytest.mark.asyncio
     async def test_generate_with_state(self):

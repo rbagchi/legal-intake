@@ -42,14 +42,16 @@ class RateLimiter:
         """Initialize SQLite database for persistence."""
         Path(self.config.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._db_conn = sqlite3.connect(self.config.db_path)
-        self._db_conn.execute("""
+        self._db_conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS rate_limits (
                 key TEXT PRIMARY KEY,
                 tokens REAL,
                 last_update REAL,
                 session_count INTEGER
             )
-        """)
+        """
+        )
         self._db_conn.commit()
 
     @contextmanager
@@ -79,10 +81,14 @@ class RateLimiter:
                     )
                     row = cursor.fetchone()
                     if row:
-                        state = BucketState(tokens=row[0], last_update=row[1], session_count=row[2])
+                        state = BucketState(
+                            tokens=row[0], last_update=row[1], session_count=row[2]
+                        )
                         self._buckets[key] = state
                         return state
-        state = BucketState(tokens=float(self.config.requests_per_minute), last_update=time.time())
+        state = BucketState(
+            tokens=float(self.config.requests_per_minute), last_update=time.time()
+        )
         self._buckets[key] = state
         return state
 

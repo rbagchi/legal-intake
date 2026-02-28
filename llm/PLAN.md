@@ -39,11 +39,12 @@ Each agent stage is tested in isolation before integration:
 ### Commit Workflow
 Before each commit:
 1. Run all tests: `uv run pytest tests/ -v`
-2. Run ruff: `uv run ruff check src/ tests/ --fix`
-3. Run black: `uv run black src/ tests/`
-4. Re-run tests to verify (warnings must be resolved)
-5. Update STATE.md
-6. Commit with descriptive message
+2. Run ruff: `uv run ruff check src/ tests/ --fix && uv run ruff format src/ tests/`
+3. Run ty: `uv run ty check src/`
+4. Run radon complexity: `uv run radon cc src/ -a` (ensure all methods below C)
+5. Re-run tests to verify: `uv run pytest tests/`
+6. Update STATE.md
+7. Commit with descriptive message
 
 ---
 

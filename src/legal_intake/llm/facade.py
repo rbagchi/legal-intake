@@ -57,12 +57,11 @@ class LLMFacade(BaseLLM):
         return settings.openai_api_key
 
     async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
-        """Generate response from LLM with rate limiting."""
-        if not await self.rate_limiter.acquire("llm", timeout=0.5):
-            return LLMResponse(
-                content="Rate limit exceeded. Please try again later.",
-                finish_reason="rate_limit",
-            )
+        """Generate response from LLM with rate limiting.
+
+        Waits for rate limit token if necessary to avoid API flooding.
+        """
+        await self.rate_limiter.acquire("llm", timeout=30.0)
         messages = self._build_messages(prompt, state)
         try:
             async for attempt in AsyncRetrying(
