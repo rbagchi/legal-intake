@@ -9,18 +9,56 @@ Each phase is a node that uses ReActInterviewAgent.
 from typing import Any
 
 from langgraph.graph import END, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
 from legal_intake.agents.base import AgentConfig, AgentResponse
 from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.llm.base import BaseLLM
 from legal_intake.state.conversation import (
+    CLASSIFICATION_REQUIRED,
+    CONTACT_REQUIRED,
+    LANDLORD_TENANT_REQUIRED,
     AgentPhase,
     ConversationState,
     create_initial_state,
 )
 
 
-def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> StateGraph:
+def _get_missing_contact(state: ConversationState) -> list[str]:
+    """Get missing contact fields."""
+    contact_data = state.get("contact_data", {})
+    return [f for f in CONTACT_REQUIRED if f not in contact_data]
+
+
+def _get_missing_classification(state: ConversationState) -> list[str]:
+    """Get missing classification fields."""
+    issue_data = state.get("issue_data", {})
+    return [f for f in CLASSIFICATION_REQUIRED if f not in issue_data]
+
+
+def _get_missing_domain(state: ConversationState) -> list[str]:
+    """Get missing domain-specific fields."""
+    domain_data = state.get("domain_data", {})
+    domain = state.get("issue_data", {}).get("legal_domain", "")
+    if domain == "landlord_tenant":
+        return [f for f in LANDLORD_TENANT_REQUIRED if f not in domain_data]
+    return []
+
+
+def _get_missing_for_phase(state: ConversationState, phase: AgentPhase) -> list[str]:
+    """Get missing fields for a specific phase."""
+    if phase == AgentPhase.CONTACT:
+        return _get_missing_contact(state)
+    if phase == AgentPhase.CLASSIFICATION:
+        return _get_missing_classification(state)
+    if phase == AgentPhase.DOMAIN:
+        return _get_missing_domain(state)
+    return []
+
+
+def create_intake_pipeline(
+    llm: BaseLLM, config: AgentConfig | None = None
+) -> CompiledStateGraph:
     """Create the intake pipeline graph.
 
     Args:
@@ -33,29 +71,29 @@ def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> S
     _ = ReActInterviewAgent(llm, config)
 
     def contact_node(state: ConversationState) -> dict[str, Any]:
-        state = dict(state)
-        state["phase"] = AgentPhase.CONTACT
-        return state
+        new_state = dict(state)
+        new_state["phase"] = AgentPhase.CONTACT
+        return new_state
 
     def classification_node(state: ConversationState) -> dict[str, Any]:
-        state = dict(state)
-        state["phase"] = AgentPhase.CLASSIFICATION
-        return state
+        new_state = dict(state)
+        new_state["phase"] = AgentPhase.CLASSIFICATION
+        return new_state
 
     def domain_node(state: ConversationState) -> dict[str, Any]:
-        state = dict(state)
-        state["phase"] = AgentPhase.DOMAIN
-        return state
+        new_state = dict(state)
+        new_state["phase"] = AgentPhase.DOMAIN
+        return new_state
 
     def review_node(state: ConversationState) -> dict[str, Any]:
-        state = dict(state)
-        state["phase"] = AgentPhase.REVIEW
-        return state
+        new_state = dict(state)
+        new_state["phase"] = AgentPhase.REVIEW
+        return new_state
 
     def complete_node(state: ConversationState) -> dict[str, Any]:
-        state = dict(state)
-        state["phase"] = AgentPhase.COMPLETE
-        return state
+        new_state = dict(state)
+        new_state["phase"] = AgentPhase.COMPLETE
+        return new_state
 
     def route_from_contact(state: ConversationState) -> str:
         missing = _get_missing_for_phase(state, AgentPhase.CONTACT)
@@ -72,7 +110,7 @@ def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> S
     def route_from_review(state: ConversationState) -> str:
         return "complete"
 
-    builder = StateGraph(ConversationState)
+    builder: StateGraph = StateGraph(ConversationState)  # type: ignore[arg-type]
 
     builder.add_node("contact", contact_node)
     builder.add_node("classification", classification_node)
@@ -89,29 +127,6 @@ def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> S
     builder.set_entry_point("contact")
 
     return builder.compile()
-
-
-def _get_missing_for_phase(state: ConversationState, phase: AgentPhase) -> list[str]:
-    """Get missing fields for a specific phase."""
-    from legal_intake.state.conversation import (
-        CLASSIFICATION_REQUIRED,
-        CONTACT_REQUIRED,
-        LANDLORD_TENANT_REQUIRED,
-    )
-
-    if phase == AgentPhase.CONTACT:
-        contact_data = state.get("contact_data", {})
-        return [f for f in CONTACT_REQUIRED if f not in contact_data]
-    if phase == AgentPhase.CLASSIFICATION:
-        issue_data = state.get("issue_data", {})
-        return [f for f in CLASSIFICATION_REQUIRED if f not in issue_data]
-    if phase == AgentPhase.DOMAIN:
-        domain_data = state.get("domain_data", {})
-        domain = state.get("issue_data", {}).get("legal_domain", "")
-        if domain == "landlord_tenant":
-            return [f for f in LANDLORD_TENANT_REQUIRED if f not in domain_data]
-        return []
-    return []
 
 
 class IntakePipeline:

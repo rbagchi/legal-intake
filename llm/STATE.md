@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 6 Complete, Ready for Milestone 7
+## Status: Milestone 7 Complete, Ready for Milestone 8
 
 ---
 
@@ -117,6 +117,24 @@
 - [x] 21 pipeline tests (test_pipeline.py)
 - [x] Total: 192 tests passing
 - [x] 6.3 Demo Notebook: `notebooks/06_pipeline_demo.ipynb`
+
+### Milestone 7: Database Layer
+- [x] 7.1 SQLAlchemy Models (`src/legal_intake/db/models.py`)
+- [x] `ConversationSession` - stores session metadata (phase, turn count, quality score)
+- [x] `IntakeData` - stores contact/issue/domain data as JSON
+- [x] `ConversationMessage` - stores conversation messages
+- [x] `Base` declarative class for all models
+- [x] 7.2 Repository Pattern (`src/legal_intake/db/repository.py`)
+- [x] `ConversationRepository` - CRUD operations for conversation state
+- [x] `save_state()` - persist ConversationState to database
+- [x] `load_state()` - retrieve ConversationState from database
+- [x] `save_message()` / `get_messages()` - message history
+- [x] `delete_session()` - remove session and all data
+- [x] `list_sessions()` - pagination support
+- [x] 7.3 Tests
+- [x] 20 database tests (test_database.py)
+- [x] Total: 212 tests passing
+- [x] 7.4 Demo Notebook: `notebooks/07_database_demo.ipynb`
 
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
