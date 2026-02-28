@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 2 Complete, Ready for Milestone 3
+## Status: Milestone 5 Complete, Ready for Milestone 6
 
 ---
 
@@ -16,59 +16,116 @@
 
 ### Milestone 2: State Management & DumbLLM
 - [x] 2.1 ConversationState TypedDict
-  - [x] AgentPhase enum (CONTACT, CLASSIFICATION, DOMAIN, REVIEW, COMPLETE)
-  - [x] State fields: session_id, phase, turn_count, contact_data, issue_data, domain_data, messages, quality_score
-  - [x] Helper functions: create_initial_state, get_missing_fields_for_phase, calculate_completion_percent, state_summary
+- [x] AgentPhase enum (CONTACT, CLASSIFICATION, DOMAIN, REVIEW, COMPLETE)
+- [x] State fields: session_id, phase, turn_count, contact_data, issue_data, domain_data, messages, quality_score
+- [x] Helper functions: create_initial_state, get_missing_fields_for_phase, calculate_completion_percent, state_summary
 - [x] 2.2 BaseLLM abstract class
-  - [x] LLMConfig model
-  - [x] LLMResponse model
-  - [x] Abstract methods: generate, classify_domain, extract_fields
+- [x] LLMConfig model
+- [x] LLMResponse model
+- [x] Abstract methods: generate, classify_domain, extract_fields
 - [x] 2.3 DumbLLM implementation
-  - [x] Regex-based email extraction
-  - [x] Regex-based phone extraction
-  - [x] Keyword-based domain classification
-  - [x] Boolean field extraction (handles negation)
-  - [x] State/amount extraction
-  - [x] Helper functions extracted to reduce complexity
+- [x] Regex-based email extraction
+- [x] Regex-based phone extraction
+- [x] Keyword-based domain classification
+- [x] Boolean field extraction (handles negation)
+- [x] State/amount extraction
+- [x] Helper functions extracted to reduce complexity
 - [x] 2.4 Tests
-  - [x] 13 state tests (test_state.py)
-  - [x] 16 DumbLLM tests (test_dumb_llm.py)
-  - [x] Total: 45 tests passing
+- [x] 13 state tests (test_state.py)
+- [x] 16 DumbLLM tests (test_dumb_llm.py)
+- [x] Total: 45 tests passing
 - [x] 2.5 Complexity refactored (all methods below C complexity)
 - [x] 2.6 Demo Notebook: `notebooks/02_state_demo.ipynb` (runs via papermill)
+
+### Milestone 3: Agent Tools
+- [x] 3.1 Schema Tools (`src/legal_intake/tools/schema_tools.py`)
+- [x] `get_required_fields()` - list required field names per phase
+- [x] `get_phase_fields()` - get FieldConfig list for a phase
+- [x] `get_field_requirements()` - detailed field metadata
+- [x] `get_next_question()` - determine what to ask next
+- [x] `get_field_extraction_hints()` - hints for LLM extraction
+- [x] 3.2 Validation Tools (`src/legal_intake/tools/validation_tools.py`)
+- [x] `validate_field_value()` - single field validation
+- [x] `validate_contact_data()` - full contact validation
+- [x] `validate_issue_data()` - issue classification validation
+- [x] `validate_domain_data()` - domain-specific data validation
+- [x] `sanitize_field_value()` - clean user input
+- [x] 3.3 Tests
+- [x] 23 schema_tools tests (test_schema_tools.py)
+- [x] 37 validation_tools tests (test_validation_tools.py)
+- [x] Total: 105 tests passing
+- [x] 3.4 Demo Notebook: `notebooks/03_tools_demo.ipynb`
+
+### Milestone 4: DumbUser & Full Pipeline Test
+- [x] 4.1 DumbUser Simulator (`src/legal_intake/simulator/dumb_user.py`)
+- [x] `DumbUser` - pre-defined answers for each phase
+- [x] `ScriptedUser` - fixed message sequence
+- [x] `UserProfile` - bundles all user data
+- [x] `DEFAULT_USER` constant for quick testing
+- [x] 4.2 Full Pipeline Tests (`tests/test_full_flow.py`)
+- [x] Complete landlord/tenant flow simulation
+- [x] UserProfile-based flow test
+- [x] Phase transition verification
+- [x] Completion percentage tracking
+- [x] 4.3 Tests
+- [x] 22 DumbUser tests (test_dumb_user.py)
+- [x] 5 full flow tests (test_full_flow.py)
+- [x] Total: 132 tests passing
+- [x] 4.4 Demo Notebook: `notebooks/04_dumb_flow_demo.ipynb`
+
+### Milestone 5: ReACT Agents
+- [x] 5.1 Agent Base Classes (`src/legal_intake/agents/base.py`)
+- [x] `BaseAgent` abstract class with `process_turn()` and `should_transition()` methods
+- [x] `AgentConfig` model for configuration
+- [x] `AgentResponse` model for results
+- [x] `AgentAction` enum for action types
+- [x] 5.2 ReACT Tools (`src/legal_intake/agents/tools.py`)
+- [x] `get_missing_fields()` - wraps `get_missing_fields_for_phase()`
+- [x] `ask_question()` - wraps `get_next_question()`
+- [x] `validate_field()` - wraps `validate_field_value()`
+- [x] `extract_and_store()` - combines extraction + validation + state update
+- [x] 5.3 State Manager (`src/legal_intake/agents/state_manager.py`)
+- [x] `update_state_field()` - safe state updates
+- [x] `transition_phase()` - phase transition logic
+- [x] `StateManager` class for managing conversation state
+- [x] `get_data_key_for_phase()` - maps phase to data key
+- [x] 5.4 ReActInterviewAgent (`src/legal_intake/agents/react_agent.py`)
+- [x] Single class (config-driven, not separate classes per phase)
+- [x] Uses `BaseLLM` for reasoning (swappable: DumbLLM for tests, real LLM for demos)
+- [x] Phase-aware: knows which phase it's in from state
+- [x] Self-transitioning: detects when phase is complete
+- [x] Reasoning trace: optional debug output showing agent's thought process
+- [x] `get_system_prompt()` - retrieves phase-specific system prompts
+- [x] 5.5 Tests
+- [x] 10 StateManager tests
+- [x] 9 ReACT Tools tests
+- [x] 12 ReActInterviewAgent tests
+- [x] 3 DumbUser integration tests
+- [x] 5 Phase transition tests
+- [x] Total: 171 tests passing (39 new tests)
+- [x] 5.6 Demo Notebook: `notebooks/05_agents_demo.ipynb`
 
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
 - Module-level constants for required fields and weights
+- Tools are pure functions for easy testing
+- Validation returns (is_valid, errors_dict) tuple for detailed feedback
+- DumbUser tracks answered fields to avoid repeating answers
+- UserProfile creates DumbUser instances for consistent testing
+- ReACT agent is a single class, not separate classes per phase
+- Reasoning trace available for debugging (enable with `AgentConfig(enable_reasoning_trace=True)`)
+- Added `debug_state()` and `debug_agent_trace()` helpers in tests for visibility
 
 ---
 
 ## In Progress
 
-None. Ready for Milestone 2.
+None. Ready for Milestone 6.
 
 ---
 
 ## Upcoming
-
-### Milestone 2: State Management & DumbLLM
-- State management
-- DumbLLM implementation
-- Notebook: `notebooks/02_state_demo.ipynb`
-
-### Milestone 3: Agent Tools
-- Schema and validation tools
-- Notebook: `notebooks/03_tools_demo.ipynb`
-
-### Milestone 4: DumbUser & Full Pipeline Test
-- DumbUser simulator
-- Full deterministic test
-- Notebook: `notebooks/04_dumb_flow_demo.ipynb`
-
-### Milestone 5: ReACT Agents
-- Base agent + 3 specialized agents
-- Notebook: `notebooks/05_agents_demo.ipynb`
 
 ### Milestone 6: LangGraph Pipeline
 - StateGraph orchestration
