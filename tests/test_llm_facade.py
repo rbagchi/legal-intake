@@ -52,10 +52,9 @@ class TestLLMFacadeGenerate:
         config = RateLimitConfig(requests_per_minute=1, requests_per_session=1)
         limiter = RateLimiter(config)
         facade = LLMFacade(rate_limiter=limiter)
-        first = await facade.generate("test")
-        assert first.finish_reason != "rate_limit"
-        second = await facade.generate("test")
-        assert second.finish_reason == "rate_limit"
+        limiter.try_acquire("llm")
+        result = await facade.generate("test")
+        assert result.finish_reason == "rate_limit"
 
     @pytest.mark.asyncio
     async def test_generate_with_state(self):

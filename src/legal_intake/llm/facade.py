@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from openai import AsyncOpenAI
+from openai.types.chat import ChatCompletionMessageParam
 from tenacity import AsyncRetrying, stop_after_attempt, wait_exponential
 
 from legal_intake.core.config import settings
@@ -57,7 +58,7 @@ class LLMFacade(BaseLLM):
 
     async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
         """Generate response from LLM with rate limiting."""
-        if not await self.rate_limiter.acquire("llm"):
+        if not await self.rate_limiter.acquire("llm", timeout=0.5):
             return LLMResponse(
                 content="Rate limit exceeded. Please try again later.",
                 finish_reason="rate_limit",
@@ -70,10 +71,11 @@ class LLMFacade(BaseLLM):
             ):
                 with attempt:
                     return await self._call_api(messages)
+            raise RuntimeError("AsyncRetrying should not exhaust without exception")
         except Exception as e:
             return LLMResponse(content=f"Error: {e}", finish_reason="error")
 
-    async def _call_api(self, messages: list[dict[str, str]]) -> LLMResponse:
+    async def _call_api(self, messages: list[ChatCompletionMessageParam]) -> LLMResponse:
         """Make API call to LLM provider."""
         client = self._get_client()
         self._call_count += 1
@@ -92,9 +94,11 @@ class LLMFacade(BaseLLM):
             tokens_used=response.usage.total_tokens if response.usage else 0,
         )
 
-    def _build_messages(self, prompt: str, state: ConversationState | None) -> list[dict[str, str]]:
+    def _build_messages(
+        self, prompt: str, state: ConversationState | None
+    ) -> list[ChatCompletionMessageParam]:
         """Build message list for API call."""
-        messages: list[dict[str, str]] = []
+        messages: list[ChatCompletionMessageParam] = []
         if state:
             context = self._extract_context(state)
             if context:
