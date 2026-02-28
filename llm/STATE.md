@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 1 Complete, Ready for Milestone 2
+## Status: Milestone 2 Complete, Ready for Milestone 3
 
 ---
 
@@ -8,31 +8,38 @@
 
 ### Milestone 1: Project Foundation & Schemas
 - [x] 1.1 Project Setup
-  - [x] Create `pyproject.toml` with uv
-  - [x] Create `.python-version` (Python 3.13)
-  - [x] Run `uv sync`
 - [x] 1.2 Directory Structure
 - [x] 1.3 Core Schemas
-  - [x] `ContactInfo` - contact information with email/phone validation
-  - [x] `LegalIssue` - legal domain classification with StrEnum
-  - [x] `DomainData` - domain-specific schemas (LandlordTenant, FamilyLaw, etc.)
-  - [x] `LegalIntake` - complete intake record
-  - [x] `PhaseConfig`, `FieldConfig`, `DomainPhaseConfig` - configurable agent config
-  - [x] `DomainDescription` - LLM-friendly domain descriptions for classification
-- [x] 1.4 Schema Tests
-  - [x] 16 tests passing for all schemas
+- [x] 1.4 Schema Tests (16 tests)
 - [x] 1.5 Hygiene Tests
-  - [x] pytest, ruff, black, ty, radon checks
-  - [x] Complexity analysis (no C or worse methods)
 - [x] 1.6 Demo Notebook
-  - [x] `notebooks/01_schemas_demo.ipynb` runs via papermill
+
+### Milestone 2: State Management & DumbLLM
+- [x] 2.1 ConversationState TypedDict
+  - [x] AgentPhase enum (CONTACT, CLASSIFICATION, DOMAIN, REVIEW, COMPLETE)
+  - [x] State fields: session_id, phase, turn_count, contact_data, issue_data, domain_data, messages, quality_score
+  - [x] Helper functions: create_initial_state, get_missing_fields_for_phase, calculate_completion_percent, state_summary
+- [x] 2.2 BaseLLM abstract class
+  - [x] LLMConfig model
+  - [x] LLMResponse model
+  - [x] Abstract methods: generate, classify_domain, extract_fields
+- [x] 2.3 DumbLLM implementation
+  - [x] Regex-based email extraction
+  - [x] Regex-based phone extraction
+  - [x] Keyword-based domain classification
+  - [x] Boolean field extraction (handles negation)
+  - [x] State/amount extraction
+  - [x] Helper functions extracted to reduce complexity
+- [x] 2.4 Tests
+  - [x] 13 state tests (test_state.py)
+  - [x] 16 DumbLLM tests (test_dumb_llm.py)
+  - [x] Total: 45 tests passing
+- [x] 2.5 Complexity refactored (all methods below C complexity)
 
 **Key Design Decisions**:
-- Python 3.13 for modern features
-- Agents are decoupled from domain specifics via `PhaseConfig` and `DomainPhaseConfig`
-- Domain classification uses LLM (not string matching) - DumbLLM uses keywords for tests only
-- `DomainDescription` provides summaries for LLM to make informed classification choices
-- Testing strategy: test each agent stage in isolation before integration
+- TypedDict for LangGraph compatibility (add_messages reducer for messages)
+- DumbLLM uses helper functions for cleaner code (complexity < C)
+- Module-level constants for required fields and weights
 
 ---
 
