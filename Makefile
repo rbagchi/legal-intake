@@ -1,13 +1,14 @@
-.PHONY: install dev test lint demo clean help
+.PHONY: install dev test lint demo clean help adversarial
 
 help:
 	@echo "Legal Intake Agent - Available targets:"
-	@echo "  install  - Install dependencies"
-	@echo "  dev      - Install dev dependencies"
-	@echo "  test     - Run all tests"
-	@echo "  lint     - Run linter and formatter"
-	@echo "  demo     - Run the API demo server"
-	@echo "  clean    - Remove generated files"
+	@echo "  install    - Install dependencies"
+	@echo "  dev        - Install dev dependencies"
+	@echo "  test       - Run all tests"
+	@echo "  lint       - Run linter and formatter"
+	@echo "  demo       - Run the API demo server"
+	@echo "  adversarial- Run adversarial conversation test"
+	@echo "  clean      - Remove generated files"
 
 install:
 	uv sync
@@ -26,6 +27,13 @@ lint:
 
 demo:
 	uv run uvicorn legal_intake.api.app:create_app --factory --reload --port 8000
+
+adversarial:
+	mkdir -p notebooks/output
+	uv run papermill notebooks/adversarial_conversation.ipynb \
+		notebooks/output/conversation_$(shell date +%Y%m%d_%H%M%S).ipynb \
+		-p personality "informed" \
+		-p max_turns 15
 
 clean:
 	rm -rf .pytest_cache .ruff_cache __pycache__ .venv

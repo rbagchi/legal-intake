@@ -3,6 +3,7 @@
 from typing import Any
 
 from legal_intake.agents.state_manager import update_state_field
+from legal_intake.schemas.agent_config import get_domain_description
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -53,6 +54,14 @@ def ask_question(state: ConversationState) -> dict[str, Any]:
 
     field_info = get_field_requirements(next_field, phase_str, domain)
     question = field_info.get("question", f"What is your {next_field}?")
+
+    # Format template with domain display name if applicable
+    if "{domain}" in question and domain:
+        domain_desc = get_domain_description(domain)
+        domain_display = (
+            domain_desc.display_name if domain_desc else domain.replace("_", " ").title()
+        )
+        question = question.format(domain=domain_display)
 
     return {
         "question": question,

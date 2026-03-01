@@ -318,7 +318,214 @@ legal_intake/
 
 #### 11.2 Makefile
 - [ ] `Makefile` with targets:
-  - `install`, `dev`, `test`, `lint`, `demo`
+- `install`, `dev`, `test`, `lint`, `demo`
+
+---
+
+### Milestone 12: Interview Agent Fixes & Improvements
+
+**Deliverable**: `notebooks/12_debug_demo.ipynb` - Adversarial testing demonstration
+
+**Context**: The final demo (Milestone 11) revealed critical bugs in the interview agent:
+- Classification phase uses `{domain}` placeholder that is never filled
+- Agent doesn't acknowledge extracted information before asking for more
+- No turn budget enforcement or urgency escalation
+- No review/confirmation step for collected data
+- Domain classification doesn't present options intelligently
+
+#### 12.1 Fix Classification Template Bug
+
+**Problem**: The `legal_domain` field has question `"Based on your description, this appears to be a {domain} matter. Would you agree?"` but `{domain}` is never substituted.
+
+**Solution**:
+- [ ] Add domain prediction step before asking confirmation
+- [ ] LLM classifies issue and returns predicted domain with confidence
+- [ ] Substitute `{domain}` with the predicted domain name (e.g., "Landlord-Tenant")
+- [ ] Update `get_next_question()` to handle template substitution
+- [ ] Add `predict_domain()` method to BaseLLM interface
+- [ ] Implement in DumbLLM (keyword-based) and LLMFacade (LLM-based)
+
+**Files to modify**:
+- `src/legal_intake/schemas/agent_config.py` - Add template substitution logic
+- `src/legal_intake/tools/schema_tools.py` - Update `get_next_question()`
+- `src/legal_intake/llm/base.py` - Add `predict_domain()` abstract method
+- `src/legal_intake/llm/dumb.py` - Implement keyword-based prediction
+- `src/legal_intake/llm/facade.py` - Implement LLM-based prediction
+
+#### 12.2 Add Turn Budget & Urgency System
+
+**Problem**: Agent can loop infinitely without making progress. No awareness of remaining turns.
+
+**Solution**:
+- [ ] Add `max_turns_per_phase` to `AgentConfig` (default: 10)
+- [ ] Track `turns_in_phase` in ConversationState
+- [ ] Calculate `turns_remaining` and `urgency_level` each turn
+- [ ] Urgency levels: `normal` (≥5), `elevated` (3-4), `critical` (1-2)
+- [ ] At critical urgency: consolidate and ask yes/no questions only
+- [ ] At zero turns remaining: force phase transition with partial data
+- [ ] Log urgency level in reasoning trace
+
+**Files to modify**:
+- `src/legal_intake/agents/base.py` - Add turn budget config
+- `src/legal_intake/state/conversation.py` - Add `turns_in_phase` tracking
+- `src/legal_intake/agents/react_agent.py` - Implement urgency logic
+- `src/legal_intake/schemas/agent_config.py` - Add urgency-aware prompts
+
+**Urgency prompt modifications**:
+```
+Normal: "Can you provide your email address?"
+Elevated: "I still need your email to proceed. Could you provide it?"
+Critical: "To move forward, I just need your email. Can you share it now?"
+```
+
+#### 12.3 Improve Contact Phase - Acknowledge & Review
+
+**Problem**: User volunteers information but agent ignores it and asks for fields one by one.
+
+**Solution**:
+- [ ] After extraction, summarize what was collected
+- [ ] Present formatted summary for user review
+- [ ] Ask only for truly missing fields
+- [ ] User can confirm or request edits
+
+**Example flow**:
+```
+User: "I'm Alex Thompson (alex.t@email.com, 555-123-4567)..."
+Agent: "Thank you! I've captured:
+        - Name: Alex Thompson
+        - Email: alex.t@email.com  
+        - Phone: 555-123-4567
+        
+        How would you prefer to be contacted - email, phone, or text?"
+```
+
+**Files to modify**:
+- `src/legal_intake/agents/react_agent.py` - Add acknowledgment step
+- `src/legal_intake/schemas/agent_config.py` - Update contact phase prompt
+
+#### 12.4 Smart Domain Classification with Confidence
+
+**Problem**: Classification presents single domain guess. Should handle ambiguity intelligently.
+
+**Solution**:
+- [ ] LLM scores ALL domains with confidence (0-100)
+- [ ] Decision logic:
+  - If top domain ≥80% confidence: present single option
+  - If top 2 domains within 10%: present both as options
+  - If no domain ≥50%: ask clarifying question
+- [ ] Present domain name (not enum): "Landlord-Tenant" not "landlord_tenant"
+- [ ] Include brief description: "Landlord-Tenant (security deposits, eviction, lease disputes)"
+
+**Example presentations**:
+```
+High confidence:
+"Based on your description, this appears to be a Landlord-Tenant matter 
+involving a security deposit dispute. Does that sound right?"
+
+Tie/conflict:
+"This could be either:
+1. Landlord-Tenant (security deposit, eviction, lease issues)
+2. Contract Law (breach of rental agreement)
+
+Which best describes your situation?"
+
+Uncertain:
+"Could you tell me more about what happened? I want to make sure I 
+understand your situation correctly."
+```
+
+**Files to modify**:
+- `src/legal_intake/llm/base.py` - Add `classify_domain_with_confidence()` method
+- `src/legal_intake/llm/dumb.py` - Implement keyword scoring
+- `src/legal_intake/llm/facade.py` - Implement LLM confidence scoring
+- `src/legal_intake/agents/react_agent.py` - Add multi-domain presentation logic
+- `src/legal_intake/schemas/agent_config.py` - Add domain display names/descriptions
+
+#### 12.5 Add Review Phase Implementation
+
+**Problem**: Review phase exists in pipeline but has no implementation.
+
+**Solution**:
+- [ ] Create review phase system prompt
+- [ ] Present complete intake summary
+- [ ] Allow user to edit any field
+- [ ] Confirm before marking complete
+
+**Example review prompt**:
+```
+"Before we finish, let me confirm everything:
+
+CONTACT INFORMATION
+- Name: Alex Thompson
+- Email: alex.t@email.com
+- Phone: 555-123-4567
+- Preferred contact: Email
+
+LEGAL ISSUE
+- Type: Landlord-Tenant - Security Deposit Dispute
+- Summary: Landlord refusing to return $2,500 security deposit, 
+           3 months after move-out, California property
+- Written lease: Yes
+- Move-out photos: Yes
+
+Is all of this correct? If anything needs to be changed, just let me know."
+```
+
+**Files to modify**:
+- `src/legal_intake/schemas/agent_config.py` - Add review phase config
+- `src/legal_intake/agents/react_agent.py` - Handle review phase
+
+#### 12.6 Adversarial Testing Harness
+
+**Problem**: Need systematic way to test agent against realistic users and find bugs.
+
+**Solution**: Use LlamaUser as adversarial tester with iteration loop.
+
+- [ ] Create test harness script: `scripts/adversarial_test.py`
+- [ ] Run LlamaUser (all 5 personalities) against interview agent
+- [ ] Capture full conversation transcripts with reasoning traces
+- [ ] Detect failure patterns:
+  - Same question repeated 3+ times
+  - Phase stuck for 10+ turns
+  - Template placeholders not filled
+  - Extracted info not acknowledged
+- [ ] Save transcripts to `notebooks/output/adversarial/`
+- [ ] Iterate: fix bugs → re-run tests → compare results
+
+**Test harness features**:
+- [ ] Configurable max turns (default: 30)
+- [ ] Automatic failure detection
+- [ ] Side-by-side transcript comparison
+- [ ] Summary report: passes/fails by personality
+
+**Files to create**:
+- `scripts/adversarial_test.py` - Main test harness
+- `tests/test_adversarial.py` - Pytest wrapper for CI integration
+
+#### 12.7 Debugging Infrastructure
+
+**Problem**: Need better visibility into agent behavior during testing.
+
+**Solution**: Add structured logging and tracing.
+
+- [ ] Add JSON structured logging for agent decisions
+- [ ] Log: turn number, phase, urgency, extracted fields, question asked
+- [ ] Add `--debug` flag to test harness for verbose output
+- [ ] Consider `rich` library for pretty console output
+- [ ] Optionally integrate `langsmith` for LLM call tracing (if useful)
+
+**Debug output format**:
+```json
+{
+  "turn": 5,
+  "phase": "classification",
+  "turns_remaining": 5,
+  "urgency": "normal",
+  "extracted": {"legal_domain": "landlord_tenant"},
+  "question": "Based on your description, this appears to be a Landlord-Tenant matter...",
+  "reasoning": "..."
+}
+```
 
 ---
 

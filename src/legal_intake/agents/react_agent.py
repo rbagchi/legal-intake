@@ -2,7 +2,10 @@
 
 A single agent that handles all interview phases using the ReACT pattern.
 Config-driven, not separate classes per phase.
+Includes review/confirmation steps after each phase.
 """
+
+import json
 
 from legal_intake.agents.base import (
     AgentAction,
@@ -22,6 +25,7 @@ from legal_intake.agents.tools import (
 from legal_intake.llm.base import BaseLLM
 from legal_intake.schemas.agent_config import (
     get_domain_config,
+    get_domain_description,
     get_phase_config,
 )
 from legal_intake.state.conversation import (
@@ -29,6 +33,44 @@ from legal_intake.state.conversation import (
     ConversationState,
     get_missing_fields_for_phase,
 )
+
+
+def format_data_summary(data: dict, phase: str) -> str:
+    """Format data for review display."""
+    if phase == "contact":
+        return (
+            f"Name: {data.get('full_name', 'N/A')}\n"
+            f"Email: {data.get('email', 'N/A')}\n"
+            f"Phone: {data.get('phone', 'N/A')}\n"
+            f"Preferred Contact: {data.get('preferred_contact', 'N/A')}"
+        )
+    elif phase == "classification":
+        domain = data.get("legal_domain", "N/A")
+        domain_desc = get_domain_description(domain)
+        domain_display = domain_desc.display_name if domain_desc else domain
+        return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
+    elif phase == "domain":
+        return (
+            f"State: {data.get('state', 'N/A')}\n"
+            f"Deposit Amount: {data.get('deposit_amount', 'N/A')}\n"
+            f"Written Lease: {'Yes' if data.get('has_written_lease') else 'No'}\n"
+            f"Photos Available: {'Yes' if data.get('has_photos') else 'No'}"
+        )
+    return json.dumps(data, indent=2)
+
+
+PHASE_NAMES = {
+    AgentPhase.CONTACT: "contact information",
+    AgentPhase.CLASSIFICATION: "issue classification",
+    AgentPhase.DOMAIN: "case details",
+    AgentPhase.REVIEW: "complete intake",
+}
+
+DATA_KEYS = {
+    AgentPhase.CONTACT: "contact_data",
+    AgentPhase.CLASSIFICATION: "issue_data",
+    AgentPhase.DOMAIN: "domain_data",
+}
 
 
 class ReActInterviewAgent(BaseAgent):
@@ -39,6 +81,7 @@ class ReActInterviewAgent(BaseAgent):
     2. Take an action (ask question, validate, store)
     3. Observe the result and continue
 
+    Includes review/confirmation after each phase completes.
     Works with DumbLLM for tests or real LLM for demos.
     """
 
@@ -49,57 +92,64 @@ class ReActInterviewAgent(BaseAgent):
     ) -> None:
         super().__init__(llm, config)
         self._state_manager: StateManager | None = None
+        # Internal review state - tracks which phases have been confirmed
+        self._reviewed_phases: set[AgentPhase] = set()
+        self._awaiting_review_confirmation: bool = False
 
     async def process_turn(
         self,
         state: ConversationState,
         user_message: str,
     ) -> tuple[ConversationState, AgentResponse]:
-        """Process one conversation turn using ReACT pattern.
-
-        Args:
-            state: Current conversation state
-            user_message: User's message
-
-        Returns:
-            Tuple of (updated_state, agent_response)
-        """
+        """Process one conversation turn using ReACT pattern."""
         self._state_manager = StateManager(state)
         self.clear_reasoning_trace()
 
+        phase = state.get("phase", AgentPhase.CONTACT)
+
         missing_result = get_missing_fields(state)
         self._add_reasoning(
-            thought=f"Checking what fields are needed for phase {state.get('phase')}",
+            thought=f"Checking what fields are needed for phase {phase}",
             action="get_missing_fields",
             observation=f"Missing: {missing_result['fields']}",
         )
 
         if user_message:
-            state = await self._extract_and_process(state, user_message)
+            if self._awaiting_review_confirmation:
+                state = await self._handle_review_response(state, user_message, phase)
+            else:
+                state = await self._extract_and_process(state, user_message)
 
-        if await self.should_transition(state):
+        # Check if we need to show review
+        missing = get_missing_fields_for_phase(state)
+        if (
+            not missing
+            and phase not in self._reviewed_phases
+            and phase not in [AgentPhase.REVIEW, AgentPhase.COMPLETE]
+        ):
+            self._awaiting_review_confirmation = True
+            return self._generate_review_response(state, phase)
+
+        # Check if we can transition
+        if await self._can_transition(state):
             state = transition_phase(state)
             self._add_reasoning(
-                thought="Phase complete, transitioning",
+                thought="Phase complete and reviewed, transitioning",
                 action="transition_phase",
                 observation=f"New phase: {state.get('phase')}",
             )
 
-            if state.get("phase") == AgentPhase.COMPLETE:
-                return state, AgentResponse(
-                    content="Thank you for completing the intake. We'll be in touch soon.",
-                    action_taken=AgentAction.TRANSITION_PHASE,
-                    is_complete=True,
-                )
-
-            missing_result = get_missing_fields(state)
+        if state.get("phase") == AgentPhase.COMPLETE:
+            return state, AgentResponse(
+                content="Thank you for completing the intake. We'll be in touch soon.",
+                action_taken=AgentAction.TRANSITION_PHASE,
+                is_complete=True,
+            )
 
         question_result = ask_question(state)
-
-        if question_result["question"]:
-            response_text = question_result["question"]
-        else:
-            response_text = "I have all the information I need. Let me review."
+        response_text = (
+            question_result["question"] or "I have all the information I need. Let me review."
+        )
 
         state["turn_count"] = state.get("turn_count", 0) + 1
         state["current_question"] = response_text
@@ -110,32 +160,68 @@ class ReActInterviewAgent(BaseAgent):
             reasoning=self._get_last_reasoning(),
         )
 
-    async def should_transition(self, state: ConversationState) -> bool:
-        """Check if should transition to next phase.
+    def _generate_review_response(
+        self, state: ConversationState, phase: AgentPhase
+    ) -> tuple[ConversationState, AgentResponse]:
+        """Generate a review/confirmation response for the current phase."""
+        data = state.get(DATA_KEYS.get(phase, ""), {})
+        summary = format_data_summary(data, phase.value)
 
-        Args:
-            state: Current conversation state
+        if phase == AgentPhase.REVIEW:
+            # Final review - show all collected data
+            contact_data = state.get("contact_data", {})
+            issue_data = state.get("issue_data", {})
+            domain_data = state.get("domain_data", {})
 
-        Returns:
-            True if phase is complete
-        """
+            domain = issue_data.get("legal_domain", "")
+            domain_desc = get_domain_description(domain)
+            domain_display = domain_desc.display_name if domain_desc else domain
+
+            response = (
+                "Here's a summary of all the information I've collected:\n\n"
+                f"CONTACT INFORMATION:\n{format_data_summary(contact_data, 'contact')}\n\n"
+                f"ISSUE DETAILS:\n{format_data_summary(issue_data, 'classification')}\n\n"
+                f"CASE DETAILS:\n{format_data_summary(domain_data, 'domain')}\n\n"
+                "Is everything correct, or would you like to make any changes?"
+            )
+        else:
+            response = (
+                f"Let me review your {PHASE_NAMES.get(phase, 'information')}:\n\n"
+                f"{summary}\n\n"
+                f"Is this correct, or would you like to make any changes?"
+            )
+
+        state["turn_count"] = state.get("turn_count", 0) + 1
+        state["current_question"] = response
+
+        return state, AgentResponse(
+            content=response,
+            action_taken=AgentAction.ASK_QUESTION,
+            reasoning="Reviewing collected data with user",
+        )
+
+    async def _can_transition(self, state: ConversationState) -> bool:
+        """Check if should transition to next phase."""
         missing = get_missing_fields_for_phase(state)
-        return len(missing) == 0
+        if missing:
+            return False
+
+        phase = state.get("phase", AgentPhase.CONTACT)
+        if phase not in self._reviewed_phases:
+            return False
+
+        return True
+
+    async def should_transition(self, state: ConversationState) -> bool:
+        """Check if should transition to next phase (public interface)."""
+        return await self._can_transition(state)
 
     async def _extract_and_process(
         self,
         state: ConversationState,
         user_message: str,
     ) -> ConversationState:
-        """Extract fields from user message and process.
-
-        Args:
-            state: Current state
-            user_message: User's message
-
-        Returns:
-            Updated state
-        """
+        """Extract fields from user message and process."""
         phase = state.get("phase", AgentPhase.CONTACT)
         phase_str = phase.value if isinstance(phase, AgentPhase) else phase
 
@@ -144,7 +230,6 @@ class ReActInterviewAgent(BaseAgent):
             return state
 
         fields_to_extract = missing.copy()
-
         extracted = await self.llm.extract_fields(user_message, fields_to_extract, phase_str)
 
         self._add_reasoning(
@@ -172,6 +257,66 @@ class ReActInterviewAgent(BaseAgent):
 
         return state
 
+    async def _handle_review_response(
+        self,
+        state: ConversationState,
+        user_message: str,
+        phase: AgentPhase,
+    ) -> ConversationState:
+        """Handle user response to review confirmation."""
+        user_lower = user_message.lower().strip()
+
+        affirmative = any(
+            word in user_lower
+            for word in [
+                "yes",
+                "correct",
+                "right",
+                "looks good",
+                "that's right",
+                "ok",
+                "okay",
+                "sure",
+                "accurate",
+                "perfect",
+            ]
+        )
+        negative = any(
+            word in user_lower
+            for word in [
+                "no",
+                "wrong",
+                "incorrect",
+                "change",
+                "edit",
+                "fix",
+                "update",
+                "actually",
+                "not",
+            ]
+        )
+
+        if affirmative:
+            self._reviewed_phases.add(phase)
+            self._awaiting_review_confirmation = False
+            self._add_reasoning(
+                thought="User confirmed data is correct",
+                action="confirm_review",
+                observation=f"Phase {phase.value} reviewed and confirmed",
+            )
+        elif negative:
+            self._awaiting_review_confirmation = False
+            self._reviewed_phases.discard(phase)
+            # Try to extract corrections from the user's response
+            state = await self._extract_and_process(state, user_message)
+            self._add_reasoning(
+                thought="User wants to make changes, extracting corrections",
+                action="revision_request",
+                observation="Extracted corrections from user response",
+            )
+
+        return state
+
     def _get_last_reasoning(self) -> str:
         """Get the last reasoning step as a string."""
         if self._reasoning_trace:
@@ -184,14 +329,7 @@ class ReActInterviewAgent(BaseAgent):
         return ""
 
     def get_system_prompt(self, state: ConversationState) -> str:
-        """Get the system prompt for current phase.
-
-        Args:
-            state: Current conversation state
-
-        Returns:
-            System prompt string
-        """
+        """Get the system prompt for current phase."""
         phase = state.get("phase", AgentPhase.CONTACT)
         phase_str = phase.value if isinstance(phase, AgentPhase) else phase
 

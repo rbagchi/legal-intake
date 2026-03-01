@@ -100,6 +100,8 @@ def get_missing_fields_for_phase(state: ConversationState) -> list[str]:
         return _get_classification_missing(state)
     if phase == AgentPhase.DOMAIN:
         return _get_domain_missing(state)
+    if phase in [AgentPhase.REVIEW, AgentPhase.COMPLETE]:
+        return []
     return []
 
 
