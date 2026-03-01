@@ -1,6 +1,6 @@
 # Legal Intake Agent - Current State
 
-## Status: All Milestones Complete
+## Status: Milestone 12 In Progress - Review Steps Added
 
 ---
 
@@ -202,6 +202,22 @@
 - [x] System statistics display
 - [x] Total: 273 tests passing
 
+### Milestone 12: Natural Conversation Demo
+- [x] 12.1 NaturalConversationRunner class for free-flowing LLM-guided conversations
+- [x] 12.2 LLM guides conversation naturally (no keyword-based extraction)
+- [x] 12.3 Field extraction from natural language using LangChain structured output
+- [x] 12.4 Persistent conversation storage in SQLite (no LangSmith)
+- [x] 12.5 Conversation replay and review functionality
+- [x] 12.6 Multi-personality testing (INFORMED, CONFUSED, SUSPICIOUS)
+- [x] 12.7 Domain normalization for flexible LLM responses
+- [x] 12.8 Demo Notebook: `notebooks/adversarial_conversation.ipynb` (papermill target)
+- [x] 12.9 Successful end-to-end conversation completion with informed personality
+- [x] 12.10 Review/confirmation steps after each phase (contact, classification, domain)
+- [x] 12.11 User can make corrections during review
+- [ ] 12.12 Final REVIEW phase shows complete summary before completion (in progress)
+- [ ] 12.13 Conversation quality scoring with LLM evaluation (in progress)
+- [x] Total: 273 tests passing
+
 **Key Design Decisions**:
 - TypedDict for LangGraph compatibility (add_messages reducer for messages)
 - DumbLLM uses helper functions for cleaner code (complexity < C)
@@ -228,13 +244,17 @@
 
 ## In Progress
 
-None. All milestones complete.
+### Milestone 13: Review State Persistence & LLM Response Classification
 
----
+**Identified Issues** (blocking natural conversation completion):
+1. **Review state not persisted**: `_awaiting_review_confirmation` and `_reviewed_phases` are instance variables on ReActInterviewAgent, lost between API requests when agent is recreated
+2. **Keyword-based response classification**: `_handle_review_response()` uses hardcoded keyword lists instead of LLM evaluation
+3. **REVIEW phase stuck**: Agent repeats "I have all the information I need" because confirmation state is lost
 
-## Upcoming
-
-None. All milestones complete.
+**Root Cause Analysis**:
+- API endpoints (`endpoints.py`) create a new `IntakePipeline` (and thus new `ReActInterviewAgent`) for each HTTP request
+- Only `ConversationState` is persisted to database via `repo.save_state()`
+- Agent's internal review tracking state is never saved, so confirmation flow breaks across requests
 
 ---
 
@@ -252,3 +272,6 @@ None.
 - Real LLM only for integration tests and demos
 - NVIDIA NIM uses OpenAI-compatible API with base_url override
 - Default model is `moonshotai/kimi-k2-instruct` for NVIDIA NIM
+- Milestone 12 demonstrates LLM-guided natural conversation (no keyword matching)
+- Review steps are internal to agent instance (not persisted in state)
+- LangChain structured output with `json_schema` method for reliable extraction
