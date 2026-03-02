@@ -27,7 +27,6 @@ class TestGetRequiredFields:
         fields = get_required_fields("classification")
         assert "issue_summary" in fields
         assert "legal_domain" in fields
-        assert "domain_confirmed" in fields
 
     def test_domain_required_fields_landlord(self):
         """Test domain phase required fields for landlord_tenant."""

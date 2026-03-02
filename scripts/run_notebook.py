@@ -31,7 +31,7 @@ def run_notebook(notebook_path: str) -> Path:
         print(f"Error: Notebook not found: {notebook_path}")
         sys.exit(1)
 
-    if not notebook_path.suffix == ".ipynb":
+    if notebook_path.suffix != ".ipynb":
         print(f"Error: File must be a .ipynb notebook: {notebook_path}")
         sys.exit(1)
 
@@ -58,7 +58,7 @@ def run_notebook(notebook_path: str) -> Path:
     )
 
     if result.returncode != 0:
-        print(f"\nError running notebook:")
+        print("\nError running notebook:")
         print(result.stderr)
         sys.exit(1)
 

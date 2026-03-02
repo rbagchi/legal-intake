@@ -79,7 +79,6 @@ class TestMissingFields:
 
         assert "issue_summary" in missing
         assert "legal_domain" in missing
-        assert "domain_confirmed" in missing
 
     def test_missing_domain_fields(self):
         """Test missing domain-specific fields."""

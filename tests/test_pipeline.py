@@ -202,7 +202,6 @@ class TestPipelinePhaseRouting:
         missing = _get_missing_for_phase(state, AgentPhase.CLASSIFICATION)
         assert "issue_summary" in missing
         assert "legal_domain" in missing
-        assert "domain_confirmed" in missing
 
     def test_route_from_domain_landlord_tenant(self):
         from legal_intake.pipeline.graph import _get_missing_for_phase

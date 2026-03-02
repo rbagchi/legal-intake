@@ -20,11 +20,15 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from legal_intake.llm.base import LLMConfig
-from legal_intake.llm.facade import LLMFacade
-from legal_intake.pipeline.graph import IntakePipeline
-from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
-from legal_intake.state.conversation import (
+from legal_intake.llm.base import LLMConfig  # noqa: E402
+from legal_intake.llm.facade import LLMFacade  # noqa: E402
+from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
+from legal_intake.simulator.llama_user import (  # noqa: E402
+    LlamaUser,
+    PersonalityType,
+    UserProfileData,
+)
+from legal_intake.state.conversation import (  # noqa: E402
     AgentPhase,
     calculate_completion_percent,
     create_initial_state,
@@ -52,7 +56,9 @@ async def test_domain_phase():
             email="casey.b@email.com",
             phone="555-456-7890",
             preferred_contact="email",
-            issue_summary="My landlord won't return my security deposit of $3,000. I moved out 3 months ago.",
+            issue_summary=(
+                "My landlord won't return my security deposit of $3,000. I moved out 3 months ago."
+            ),
             domain_answers={
                 "state": "New York",
                 "deposit_amount": "$3,000",
@@ -91,9 +97,9 @@ async def test_domain_phase():
 
         while state.get("phase") != AgentPhase.COMPLETE and turn < max_turns:
             logger.info(f"\n--- Turn {turn} ---")
-            logger.info(
-                f"Phase: {state.get('phase').value}, Completion: {calculate_completion_percent(state):.0f}%"
-            )
+            phase_str = state.get("phase").value
+            completion = calculate_completion_percent(state)
+            logger.info(f"Phase: {phase_str}, Completion: {completion:.0f}%")
             logger.info(f"Domain data: {state.get('domain_data', {})}")
 
             state, response = await pipeline.process_message(state, user_message)

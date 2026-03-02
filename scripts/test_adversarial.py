@@ -25,11 +25,15 @@ logger = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from legal_intake.llm.base import LLMConfig
-from legal_intake.llm.facade import LLMFacade
-from legal_intake.pipeline.graph import IntakePipeline
-from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
-from legal_intake.state.conversation import (
+from legal_intake.llm.base import LLMConfig  # noqa: E402
+from legal_intake.llm.facade import LLMFacade  # noqa: E402
+from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
+from legal_intake.simulator.llama_user import (  # noqa: E402
+    LlamaUser,
+    PersonalityType,
+    UserProfileData,
+)
+from legal_intake.state.conversation import (  # noqa: E402
     AgentPhase,
     calculate_completion_percent,
     create_initial_state,
@@ -153,7 +157,7 @@ async def main():
 
         # Print full conversation
         logger.info(f"\n{'=' * 60}")
-        logger.info(f"FULL CONVERSATION TRANSCRIPT")
+        logger.info("FULL CONVERSATION TRANSCRIPT")
         logger.info(f"{'=' * 60}\n")
         for entry in conv_log:
             role = entry["role"].upper()

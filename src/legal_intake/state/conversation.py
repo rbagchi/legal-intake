@@ -10,7 +10,7 @@ from langgraph.graph import add_messages
 from typing_extensions import TypedDict
 
 CONTACT_REQUIRED = ["full_name", "email", "phone", "preferred_contact"]
-CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain", "domain_confirmed"]
+CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain"]
 LANDLORD_TENANT_REQUIRED = ["state", "deposit_amount"]
 
 PHASE_WEIGHTS = {

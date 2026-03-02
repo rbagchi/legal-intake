@@ -1,10 +1,29 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 13 Complete - Review Phase & Field Updates Fixed
+## Status: Milestone 14 Complete - Adversarial Testing & Metrics Collection
 
 ---
 
 ## Completed
+
+### Milestone 14: Adversarial Testing & Metrics Collection
+
+**Completed Work**:
+1. ✅ **Created comprehensive test script** - `scripts/test_adversarial_comprehensive.py`
+2. ✅ **Tests all 5 personality types** - INFORMED, CONFUSED, SUSPICIOUS, RAMBLING, HOSTILE
+3. ✅ **Collects quality metrics** - Helpfulness, Efficiency, Empathy, Clarity, Patience (1-5 scale)
+4. ✅ **Generates transcripts** - Full conversation logs saved to `llm/test_results/`
+5. ✅ **LLM-based evaluation** - Uses same model to score conversations
+6. ✅ **Summary report generation** - Aggregate metrics and recommendations
+
+**Key Bug Fixed**:
+- Removed `domain_confirmed` from `CLASSIFICATION_REQUIRED` - was causing infinite loop
+- Success rate improved from 20% to 60%
+
+**Test Results**:
+- Success Rate: 60% (3/5 personalities completed)
+- Avg Completion: 73%
+- Remaining Issues: Domain phase extraction loops for some personalities
 
 ### Milestone 13: Review State Persistence & LLM Response Classification
 
@@ -32,12 +51,27 @@
 
 ## Blockers
 
-None - milestone complete.
+None - testing complete. See recommendations below.
+
+**Known Issues**:
+- Domain phase can still get stuck asking "Which state?" repeatedly
+- Extraction works in isolation but fails in full conversation flow
+- Low quality scores across all personalities (avg 1.0/5)
+
+**Recommended Next Steps**:
+1. Add extraction retry limits (max 2-3 attempts per field)
+2. Implement loop detection in react_agent.py
+3. Add empathetic response templates
+4. Vary question phrasing when re-asking
 
 ---
 
 ## Notes
 
+- **Dev Guidelines**:
+  - Run `make lint` to check code quality before committing
+  - Run `make test` to run tests before committing
+  - Both must pass before checking in any changes
 - Prioritizing simplicity and idiomatic Python
 - Each milestone has a runnable Jupyter notebook for review
 - DumbLLM/DumbUser for deterministic unit tests
@@ -50,11 +84,13 @@ None - milestone complete.
 - **API rate limiting removed** - use load balancer if needed for production
 - **LLM rate limiting active** - protects external API quota (default: 5/min, 100/session)
 - **LLM call logging added** - logs when rate limits hit, waits complete, API calls start/end
-- **Adversarial test scripts**: `scripts/test_adversarial.py` (full flow), `scripts/test_domain_only.py` (domain phase focus)
-- **JSON schema compatibility** - Groq requires `additionalProperties: false` on all objects in structured output schemas
+- **Adversarial test scripts**: `scripts/test_adversarial_comprehensive.py` (full flow with metrics)
+- **JSON schema compatibility** - Groq requires `additionalProperties: false` on all objects
 - **All Pydantic models** now have `model_config = {"extra": "forbid"}` for Groq compatibility
 - **classify_review_response** uses `function_calling` method (more compatible than `json_schema`)
 - **Rate limiting working** - logs show ~11s waits between API calls, respecting 5/min limit
-- **Models**: Agent uses `moonshotai/kimi-k2-instruct-0905` (Groq), User simulator uses same for consistency
+- **Models**: Agent uses `moonshotai/kimi-k2-instruct-0905` (Groq), User simulator uses same
 - **Natural conversation flow working** through contact → classification → domain → review → complete phases
-- **Full flow tested and working** - adversarial test completes in ~16 turns with all phases transitioning correctly
+- **Full flow tested** - adversarial test completes with 60% success rate (improved from 20%)
+- **Metrics collection** - transcripts and quality scores saved to `llm/test_results/`
+- **See `llm/ADVERSARIAL_TEST_RESULTS.md`** for detailed analysis and recommendations

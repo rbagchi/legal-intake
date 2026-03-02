@@ -8,10 +8,12 @@ configured via YAML. Each phase would have a configurable extraction schema
 and system prompt, making the system more flexible and maintainable.
 """
 
+# pyright: reportUnknownArgumentType=false
+
 import json
 import logging
 import warnings
-from typing import Any
+from typing import Any, cast
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
@@ -152,11 +154,11 @@ class LLMFacade(BaseLLM):
             api_key = self._get_api_key()
             base_url = PROVIDER_BASE_URLS.get(self.config.provider)
             self._llm = ChatOpenAI(
-                model=self.config.model,
+                model=self.config.model,  # ty: ignore[unknown-argument]
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
-                api_key=api_key,
-                base_url=base_url,
+                api_key=api_key,  # ty: ignore[unknown-argument]
+                base_url=base_url,  # ty: ignore[unknown-argument]
             )
         return self._llm
 
@@ -187,7 +189,7 @@ class LLMFacade(BaseLLM):
                     messages.append(("human", prompt))
 
                     response = await llm.ainvoke(messages)
-                    content = response.content or ""
+                    content = str(response.content) if response.content else ""
                     return LLMResponse(
                         content=content,
                         finish_reason="stop",
@@ -264,7 +266,10 @@ class LLMFacade(BaseLLM):
         chain = prompt | structured_llm
 
         try:
-            result = await chain.ainvoke({"input": text})
+            result = cast(
+                ContactExtraction | IssueExtraction | DomainExtraction,
+                await chain.ainvoke({"input": text}),
+            )
             if result is None:
                 logger.warning(f"LLM extract_fields returned None for phase={phase}")
                 return {}
@@ -336,7 +341,7 @@ For boolean fields (has_written_lease, has_photos), use "yes" or "no" as values.
         chain = prompt | structured_llm
 
         try:
-            result = await chain.ainvoke({"input": user_message})
+            result = cast(ReviewResponseModel, await chain.ainvoke({"input": user_message}))
             if result is None:
                 logger.warning(f"classify_review returned None for phase={phase}")
                 return ReviewConfirmationClassification(
@@ -360,7 +365,7 @@ For boolean fields (has_written_lease, has_photos), use "yes" or "no" as values.
         if phase == "contact":
             return ["full_name", "email", "phone", "preferred_contact"]
         if phase == "classification":
-            return ["issue_summary", "legal_domain", "domain_confirmed"]
+            return ["issue_summary", "legal_domain"]
         if phase == "domain":
             return [
                 "state",
