@@ -7,6 +7,7 @@ Tools that validate extracted data against schemas:
 - Field-level validation
 """
 
+import logging
 import re
 from typing import Any
 
@@ -15,6 +16,8 @@ from legal_intake.schemas.domain_data import (
     DOMAIN_SCHEMA_MAP,
 )
 from legal_intake.schemas.legal_issue import LegalDomain, LegalIssue
+
+logger = logging.getLogger(__name__)
 
 EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 PHONE_PATTERN = re.compile(r"^\+?[1-9]\d{1,14}$")
@@ -395,6 +398,8 @@ def sanitize_field_value(field_name: str, value: Any) -> Any:
         return SANITIZERS[field_name](value)
 
     if field_name.startswith("has_") or field_name in SANITIZER_BOOLEAN_FIELDS:
-        return _sanitize_boolean(value)
+        result = _sanitize_boolean(value)
+        logger.debug(f"Sanitized boolean field {field_name}: {value!r} -> {result!r}")
+        return result
 
     return value

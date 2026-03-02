@@ -106,6 +106,11 @@ class ReActInterviewAgent(BaseAgent):
         self.clear_reasoning_trace()
 
         phase = state.get("phase", AgentPhase.CONTACT)
+        self._awaiting_review_confirmation = state.get("awaiting_review_confirmation", False)
+        reviewed_list = state.get("reviewed_phases", [])
+        self._reviewed_phases = {
+            AgentPhase(p) for p in reviewed_list if p in [e.value for e in AgentPhase]
+        }
 
         missing_result = get_missing_fields(state)
         self._add_reasoning(
@@ -122,12 +127,15 @@ class ReActInterviewAgent(BaseAgent):
 
         # Check if we need to show review
         missing = get_missing_fields_for_phase(state)
+        reviewed_phases = state.get("reviewed_phases", [])
+        phase_in_reviewed = phase.value in reviewed_phases
         if (
             not missing
-            and phase not in self._reviewed_phases
+            and not phase_in_reviewed
             and phase not in [AgentPhase.REVIEW, AgentPhase.COMPLETE]
         ):
             self._awaiting_review_confirmation = True
+            state["awaiting_review_confirmation"] = True
             return self._generate_review_response(state, phase)
 
         # Check if we can transition
@@ -174,8 +182,7 @@ class ReActInterviewAgent(BaseAgent):
             domain_data = state.get("domain_data", {})
 
             domain = issue_data.get("legal_domain", "")
-            domain_desc = get_domain_description(domain)
-            domain_display = domain_desc.display_name if domain_desc else domain
+            get_domain_description(domain)
 
             response = (
                 "Here's a summary of all the information I've collected:\n\n"
@@ -207,10 +214,8 @@ class ReActInterviewAgent(BaseAgent):
             return False
 
         phase = state.get("phase", AgentPhase.CONTACT)
-        if phase not in self._reviewed_phases:
-            return False
-
-        return True
+        reviewed = state.get("reviewed_phases", [])
+        return phase.value in reviewed
 
     async def should_transition(self, state: ConversationState) -> bool:
         """Check if should transition to next phase (public interface)."""
@@ -297,7 +302,10 @@ class ReActInterviewAgent(BaseAgent):
         )
 
         if affirmative:
-            self._reviewed_phases.add(phase)
+            reviewed = list(state.get("reviewed_phases", []))
+            if phase.value not in reviewed:
+                reviewed.append(phase.value)
+            state["reviewed_phases"] = reviewed
             self._awaiting_review_confirmation = False
             self._add_reasoning(
                 thought="User confirmed data is correct",
@@ -306,7 +314,10 @@ class ReActInterviewAgent(BaseAgent):
             )
         elif negative:
             self._awaiting_review_confirmation = False
-            self._reviewed_phases.discard(phase)
+            reviewed = list(state.get("reviewed_phases", []))
+            if phase.value in reviewed:
+                reviewed.remove(phase.value)
+            state["reviewed_phases"] = reviewed
             # Try to extract corrections from the user's response
             state = await self._extract_and_process(state, user_message)
             self._add_reasoning(

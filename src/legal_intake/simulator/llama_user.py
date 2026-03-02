@@ -122,7 +122,7 @@ class LlamaUser:
         Args:
             personality: Personality type for this user
             profile: User's profile data
-            model: Groq model to use (default: llama-3.1-8b-instant)
+            model: Groq model to use (default: llama-3.1-8b-instant, cheapest at $0.05/$0.08)
             api_key: Groq API key (defaults to settings)
         """
         self.personality = personality

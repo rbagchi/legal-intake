@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
+from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.schemas.legal_issue import DOMAIN_KEYWORDS, LegalDomain
 from legal_intake.state.conversation import ConversationState
 
@@ -202,3 +203,81 @@ class DumbLLM(BaseLLM):
                 if value is not None:
                     result[field] = value
         return result
+
+    async def classify_review_response(
+        self,
+        user_message: str,
+        phase: str,
+    ) -> ReviewConfirmationClassification:
+        """Classify user's response to review confirmation using keyword matching."""
+        user_lower = user_message.lower().strip()
+
+        affirmative_words = [
+            "yes",
+            "correct",
+            "right",
+            "looks good",
+            "that's right",
+            "ok",
+            "okay",
+            "sure",
+            "accurate",
+            "perfect",
+            "confirms",
+            "confirmed",
+            "good",
+        ]
+        negative_words = [
+            "no",
+            "wrong",
+            "incorrect",
+            "change",
+            "edit",
+            "fix",
+            "update",
+            "actually",
+            "not",
+            "but",
+        ]
+
+        is_affirmative = any(word in user_lower for word in affirmative_words)
+        is_negative = any(word in user_lower for word in negative_words)
+
+        if is_affirmative and not is_negative:
+            return ReviewConfirmationClassification(is_affirmative=True)
+
+        if is_negative:
+            corrections = self._extract_corrections(user_message, phase)
+            return ReviewConfirmationClassification(
+                is_affirmative=False,
+                corrections=corrections if corrections else None,
+            )
+
+        if not is_affirmative and not is_negative:
+            corrections = self._extract_corrections(user_message, phase)
+            if corrections:
+                return ReviewConfirmationClassification(
+                    is_affirmative=False,
+                    corrections=corrections,
+                )
+
+        return ReviewConfirmationClassification(
+            is_affirmative=False,
+            needs_clarification=True,
+        )
+
+    def _extract_corrections(self, text: str, phase: str) -> dict[str, Any]:
+        """Extract field corrections from user message."""
+        if phase == "contact":
+            return self._extract_contact_fields(
+                text, ["full_name", "email", "phone", "preferred_contact"]
+            )
+        if phase == "classification":
+            return self._extract_classification_fields(
+                text, ["issue_summary", "legal_domain", "domain_confirmed"]
+            )
+        if phase == "domain":
+            return self._extract_domain_fields(
+                text, ["state", "deposit_amount", "has_written_lease", "has_photos"]
+            )
+        return {}

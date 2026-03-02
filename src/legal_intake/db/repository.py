@@ -43,11 +43,16 @@ class ConversationRepository:
             .first()
         )
 
+        reviewed_phases = state.get("reviewed_phases", [])
+        awaiting_review = state.get("awaiting_review_confirmation", False)
+
         if existing:
             existing.phase = phase_str
             existing.turn_count = state.get("turn_count", 0)
             existing.quality_score = state.get("quality_score", 75)
             existing.confidence_score = state.get("confidence_score", 0.0)
+            existing.reviewed_phases = reviewed_phases
+            existing.awaiting_review_confirmation = awaiting_review
             existing.updated_at = datetime.now(UTC)
             session_model = existing
         else:
@@ -57,6 +62,8 @@ class ConversationRepository:
                 turn_count=state.get("turn_count", 0),
                 quality_score=state.get("quality_score", 75),
                 confidence_score=state.get("confidence_score", 0.0),
+                reviewed_phases=reviewed_phases,
+                awaiting_review_confirmation=awaiting_review,
             )
             self.session.add(session_model)
 
@@ -119,6 +126,8 @@ class ConversationRepository:
         state["turn_count"] = session_model.turn_count
         state["quality_score"] = session_model.quality_score
         state["confidence_score"] = session_model.confidence_score
+        state["reviewed_phases"] = session_model.reviewed_phases or []
+        state["awaiting_review_confirmation"] = bool(session_model.awaiting_review_confirmation)
 
         intake_data = (
             self.session.query(IntakeData).filter(IntakeData.session_id == session_id).all()

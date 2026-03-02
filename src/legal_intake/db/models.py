@@ -27,6 +27,8 @@ class ConversationSession(Base):
     turn_count: Mapped[int] = mapped_column(Integer, default=0)
     quality_score: Mapped[int] = mapped_column(Integer, default=75)
     confidence_score: Mapped[float] = mapped_column(Float, default=0.0)
+    reviewed_phases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    awaiting_review_confirmation: Mapped[bool] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(default=_utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=_utc_now, onupdate=_utc_now)
 

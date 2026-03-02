@@ -285,6 +285,7 @@ class TestReActInterviewAgent:
             "preferred_contact": "email",
         }
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact"]
 
         should = await agent.should_transition(state)
         assert should is True
@@ -386,6 +387,7 @@ class TestReActAgentWithDumbUser:
             state = update_state_field(state, field, value)
 
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact"]
 
         state, response = await agent.process_turn(state, "")
 
@@ -421,6 +423,7 @@ class TestPhaseTransitions:
             "preferred_contact": "email",
         }
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact"]
 
         state, response = await agent.process_turn(state, "")
         assert state["phase"] == AgentPhase.CLASSIFICATION
@@ -444,6 +447,7 @@ class TestPhaseTransitions:
             "domain_confirmed": True,
         }
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact", "classification"]
 
         state, response = await agent.process_turn(state, "")
         assert state["phase"] == AgentPhase.DOMAIN
@@ -468,6 +472,7 @@ class TestPhaseTransitions:
         }
         state["domain_data"] = {"state": "California", "deposit_amount": 2000.0}
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact", "classification", "domain"]
 
         state, response = await agent.process_turn(state, "")
         assert state["phase"] == AgentPhase.REVIEW
@@ -492,8 +497,10 @@ class TestPhaseTransitions:
         }
         state["domain_data"] = {"state": "California", "deposit_amount": 2000.0}
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact", "classification", "domain"]
+        state["awaiting_review_confirmation"] = True
 
-        state, response = await agent.process_turn(state, "")
+        state, response = await agent.process_turn(state, "yes")
         assert state["phase"] == AgentPhase.COMPLETE
         assert response.is_complete is True
 

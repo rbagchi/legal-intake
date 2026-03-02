@@ -242,3 +242,60 @@ class TestRepositoryWithState:
         loaded = repo.load_state("concurrent-001")
         assert loaded["turn_count"] == 10
         assert loaded["quality_score"] == 90
+
+
+class TestReviewStatePersistence:
+    """Tests for persisting review state fields."""
+
+    @pytest.fixture
+    def repo(self):
+        return get_repository("sqlite:///:memory:")
+
+    def test_save_state_persists_reviewed_phases(self, repo):
+        """Test reviewed_phases is persisted to database."""
+        state = create_initial_state("review-db-001")
+        state["reviewed_phases"] = ["contact", "classification"]
+        repo.save_state(state)
+
+        loaded = repo.load_state("review-db-001")
+        assert loaded is not None
+        assert set(loaded.get("reviewed_phases", [])) == {"contact", "classification"}
+
+    def test_save_state_persists_awaiting_review(self, repo):
+        """Test awaiting_review_confirmation is persisted."""
+        state = create_initial_state("review-db-002")
+        state["awaiting_review_confirmation"] = True
+        repo.save_state(state)
+
+        loaded = repo.load_state("review-db-002")
+        assert loaded is not None
+        assert loaded.get("awaiting_review_confirmation") is True
+
+    def test_load_state_defaults_reviewed_phases_for_old_sessions(self, repo):
+        """Test that old sessions get default reviewed_phases."""
+        state = create_initial_state("old-session-001")
+        repo.save_state(state)
+
+        loaded = repo.load_state("old-session-001")
+        assert loaded.get("reviewed_phases") == []
+
+    def test_load_state_defaults_awaiting_review_for_old_sessions(self, repo):
+        """Test that old sessions get default awaiting_review_confirmation."""
+        state = create_initial_state("old-session-002")
+        repo.save_state(state)
+
+        loaded = repo.load_state("old-session-002")
+        assert loaded.get("awaiting_review_confirmation") is False
+
+    def test_update_reviewed_phases(self, repo):
+        """Test updating reviewed_phases over time."""
+        state = create_initial_state("review-update-001")
+        state["reviewed_phases"] = ["contact"]
+        repo.save_state(state)
+
+        state["reviewed_phases"] = ["contact", "classification"]
+        repo.save_state(state)
+
+        loaded = repo.load_state("review-update-001")
+        assert "contact" in loaded.get("reviewed_phases", [])
+        assert "classification" in loaded.get("reviewed_phases", [])

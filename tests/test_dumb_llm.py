@@ -196,3 +196,49 @@ class TestDumbLLMExtractFields:
         )
         assert fields.get("email") == "john@test.com"
         assert "555" in fields.get("phone", "")
+
+
+class TestDumbLLMClassifyReviewResponse:
+    """Tests for review response classification."""
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_yes(self):
+        """Test affirmative response with 'yes'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("yes, that's correct", "contact")
+        assert result.is_affirmative is True
+        assert result.corrections is None
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_correct(self):
+        """Test affirmative response with 'correct'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("That's correct", "contact")
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_negative_no(self):
+        """Test negative response with 'no'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("no, my email is wrong", "contact")
+        assert result.is_affirmative is False
+
+    @pytest.mark.asyncio
+    async def test_classify_negative_with_correction(self):
+        """Test negative response with correction."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response(
+            "actually my email is newemail@test.com", "contact"
+        )
+        assert result.is_affirmative is False
+        assert result.corrections is not None
+        assert result.corrections.get("email") == "newemail@test.com"
+
+    @pytest.mark.asyncio
+    async def test_classify_correction_domain_phase(self):
+        """Test correction extraction in domain phase."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("The deposit was $1,500", "domain")
+        assert result.is_affirmative is False
+        assert result.corrections is not None
+        assert result.corrections.get("deposit_amount") == 1500.0

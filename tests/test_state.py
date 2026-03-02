@@ -137,3 +137,29 @@ class TestStateSummary:
         assert "Turn:" in summary
         assert "Completion:" in summary
         assert "Quality:" in summary
+
+
+class TestReviewStateFields:
+    """Tests for review state fields."""
+
+    def test_reviewed_phases_defaults_empty(self):
+        """Test reviewed_phases defaults to empty list."""
+        state = create_initial_state("test-review-001")
+        assert state.get("reviewed_phases", []) == []
+
+    def test_awaiting_review_confirmation_defaults_false(self):
+        """Test awaiting_review_confirmation defaults to False."""
+        state = create_initial_state("test-review-002")
+        assert state.get("awaiting_review_confirmation", False) is False
+
+    def test_reviewed_phases_mutable(self):
+        """Test reviewed_phases can be updated."""
+        state = create_initial_state("test-review-003")
+        state["reviewed_phases"] = ["contact"]
+        assert "contact" in state["reviewed_phases"]
+
+    def test_awaiting_review_confirmation_mutable(self):
+        """Test awaiting_review_confirmation can be set."""
+        state = create_initial_state("test-review-004")
+        state["awaiting_review_confirmation"] = True
+        assert state["awaiting_review_confirmation"] is True

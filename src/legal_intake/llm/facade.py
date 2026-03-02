@@ -9,6 +9,7 @@ and system prompt, making the system more flexible and maintainable.
 """
 
 import json
+import logging
 import warnings
 from typing import Any
 
@@ -20,7 +21,10 @@ from tenacity import AsyncRetrying, stop_after_attempt, wait_exponential
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.rate_limiter import RateLimitConfig, RateLimiter
+from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
+
+logger = logging.getLogger(__name__)
 
 # Suppress Pydantic serialization warnings from LangChain's internal handling
 warnings.filterwarnings("ignore", module="pydantic.main")
@@ -52,7 +56,9 @@ VALID_DOMAINS = [
 class ContactExtraction(BaseModel):
     """Contact field extraction model."""
 
-    full_name: str | None = Field(default=None, description="User's full name (first and last)")
+    model_config = {"extra": "forbid"}
+
+    full_name: str | None = Field(default=None, description="User's full name")
     email: str | None = Field(default=None, description="User's email address")
     phone: str | None = Field(default=None, description="User's phone number")
     preferred_contact: str | None = Field(
@@ -63,20 +69,22 @@ class ContactExtraction(BaseModel):
 class IssueExtraction(BaseModel):
     """Issue classification extraction model."""
 
-    issue_summary: str | None = Field(
-        default=None, description="A concise 1-2 sentence summary of the legal problem"
-    )
+    model_config = {"extra": "forbid"}
+
+    issue_summary: str | None = Field(default=None, description="A concise 1-2 sentence summary")
     legal_domain: str | None = Field(
         default=None,
-        description=f"Legal domain - MUST be exactly one of: {', '.join(VALID_DOMAINS)}",
+        description=f"Legal domain - MUST be one of: {', '.join(VALID_DOMAINS)}",
     )
     domain_confirmed: bool | None = Field(
-        default=None, description="Whether user explicitly confirmed the domain"
+        default=None, description="Whether user confirmed the domain"
     )
 
 
 class DomainExtraction(BaseModel):
     """Domain-specific field extraction model."""
+
+    model_config = {"extra": "forbid"}
 
     state: str | None = Field(
         default=None, description="US state where property/incident is located"
@@ -99,10 +107,8 @@ def normalize_domain(domain: str | None) -> str | None:
     if not domain:
         return None
     domain_lower = domain.lower().strip()
-    # Direct match
     if domain_lower in VALID_DOMAINS:
         return domain_lower
-    # Common variations
     mappings = {
         "landlord-tenant": "landlord_tenant",
         "landlord tenant": "landlord_tenant",
@@ -115,7 +121,7 @@ def normalize_domain(domain: str | None) -> str | None:
         "contract": "contract_law",
         "consumer": "consumer_legal",
     }
-    return mappings.get(domain_lower, None)
+    return mappings.get(domain_lower)
 
 
 class LLMFacade(BaseLLM):
@@ -226,14 +232,19 @@ class LLMFacade(BaseLLM):
 
         if phase == "contact":
             schema = ContactExtraction
-            system_msg = "Extract contact information from the user message. Return structured data with any fields you can find."
+            system_msg = (
+                "Extract contact information from the user message. "
+                "Return structured data with any fields you can find."
+            )
         elif phase == "classification":
             schema = IssueExtraction
+            domains_str = ", ".join(VALID_DOMAINS)
             system_msg = (
                 "Analyze the user's legal issue. "
                 "1. Create a concise 1-2 sentence summary of their problem. "
-                f"2. Classify the domain as exactly one of: {', '.join(VALID_DOMAINS)}. "
-                "For landlord/tenant issues (security deposits, evictions, leases), use 'landlord_tenant'."
+                f"2. Classify the domain as exactly one of: {domains_str}. "
+                "For landlord/tenant issues (security deposits, evictions, "
+                "leases), use 'landlord_tenant'."
             )
         else:
             schema = DomainExtraction
@@ -241,6 +252,7 @@ class LLMFacade(BaseLLM):
 
         structured_llm = llm.with_structured_output(schema, method="json_schema")
         self._call_count += 1
+        logger.info(f"LLM extract_fields call #{self._call_count} for phase={phase}")
 
         prompt = ChatPromptTemplate.from_messages(
             [
@@ -254,14 +266,128 @@ class LLMFacade(BaseLLM):
         try:
             result = await chain.ainvoke({"input": text})
             if result is None:
+                logger.warning(f"LLM extract_fields returned None for phase={phase}")
                 return {}
             data = result.model_dump()
-            # Normalize domain if present
             if "legal_domain" in data:
                 data["legal_domain"] = normalize_domain(data["legal_domain"])
+            logger.info(f"LLM extract_fields completed: {list(data.keys())}")
             return {k: v for k, v in data.items() if v is not None}
-        except Exception:
+        except Exception as e:
+            logger.error(f"LLM extract_fields failed: {e}")
             return {}
+
+    async def classify_review_response(
+        self,
+        user_message: str,
+        phase: str,
+        current_data: dict[str, Any] | None = None,
+    ) -> ReviewConfirmationClassification:
+        """Classify user's response to review confirmation using LLM.
+
+        Args:
+            user_message: The user's response text
+            phase: Current phase (contact, classification, domain, review)
+            current_data: The data being reviewed (provides context for field names)
+        """
+        await self.rate_limiter.acquire("llm", timeout=30.0)
+
+        llm = self._get_llm()
+        self._call_count += 1
+        logger.info(f"LLM classify_review call #{self._call_count} for phase={phase}")
+
+        valid_fields = self._get_valid_fields_for_phase(phase)
+        data_context = json.dumps(current_data, default=str) if current_data else "{}"
+        valid_fields_str = ", ".join(valid_fields)
+        data_context_escaped = data_context.replace("{", "{{").replace("}", "}}")
+
+        system_msg = f"""You are analyzing a user's response to a confirmation request.
+The assistant asked "Is this correct?" and showed this data: {data_context_escaped}
+
+Determine:
+1. Is the user confirming the information is correct? (is_affirmative)
+2. If not, are they providing corrections?
+   Extract corrections using EXACTLY these field names: {valid_fields_str}
+3. Is the response ambiguous and needs clarification?
+
+IMPORTANT: Use EXACT field names from the data shown.
+For boolean fields (has_written_lease, has_photos), use "yes" or "no" as values."""
+
+        class ReviewResponseModel(BaseModel):
+            is_affirmative: bool = Field(description="True if user confirms")
+            corrections: dict[str, str] | None = Field(
+                default=None, description="Fields to correct with new values"
+            )
+            needs_clarification: bool = Field(
+                default=False, description="True if response is ambiguous"
+            )
+
+            model_config = {"extra": "forbid"}
+
+        structured_llm = llm.with_structured_output(ReviewResponseModel, method="function_calling")
+
+        prompt = ChatPromptTemplate.from_messages(
+            [
+                ("system", system_msg),
+                ("human", "User response: {input}"),
+            ]
+        )
+
+        chain = prompt | structured_llm
+
+        try:
+            result = await chain.ainvoke({"input": user_message})
+            if result is None:
+                logger.warning(f"classify_review returned None for phase={phase}")
+                return ReviewConfirmationClassification(
+                    is_affirmative=False, needs_clarification=True
+                )
+            logger.info(
+                f"classify_review completed: affirmative={result.is_affirmative}, "
+                f"corrections={result.corrections}"
+            )
+            return ReviewConfirmationClassification(
+                is_affirmative=result.is_affirmative,
+                corrections=result.corrections,
+                needs_clarification=result.needs_clarification,
+            )
+        except Exception as e:
+            logger.error(f"classify_review failed: {e}")
+            return ReviewConfirmationClassification(is_affirmative=False, needs_clarification=True)
+
+    def _get_valid_fields_for_phase(self, phase: str) -> list[str]:
+        """Get valid field names for a phase."""
+        if phase == "contact":
+            return ["full_name", "email", "phone", "preferred_contact"]
+        if phase == "classification":
+            return ["issue_summary", "legal_domain", "domain_confirmed"]
+        if phase == "domain":
+            return [
+                "state",
+                "deposit_amount",
+                "move_out_date",
+                "has_written_lease",
+                "has_checklist",
+                "has_photos",
+                "landlord_communicating",
+            ]
+        if phase == "review":
+            return [
+                "full_name",
+                "email",
+                "phone",
+                "preferred_contact",
+                "issue_summary",
+                "legal_domain",
+                "state",
+                "deposit_amount",
+                "move_out_date",
+                "has_written_lease",
+                "has_checklist",
+                "has_photos",
+                "landlord_communicating",
+            ]
+        return []
 
     @property
     def call_count(self) -> int:

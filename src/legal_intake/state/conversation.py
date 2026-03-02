@@ -48,6 +48,8 @@ class ConversationState(TypedDict, total=False):
     missing_fields: list[str]
     current_question: str
     revision_mode: bool
+    reviewed_phases: list[str]
+    awaiting_review_confirmation: bool
 
 
 def create_initial_state(session_id: str) -> ConversationState:
@@ -67,6 +69,8 @@ def create_initial_state(session_id: str) -> ConversationState:
         missing_fields=[],
         current_question="",
         revision_mode=False,
+        reviewed_phases=[],
+        awaiting_review_confirmation=False,
     )
 
 

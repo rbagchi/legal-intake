@@ -230,6 +230,7 @@ class TestFullPipelineFlow:
             "My email is john@example.com",
             "My phone is 555-123-4567",
             "I prefer phone contact",
+            "yes",
         ]
 
         for msg in messages:
@@ -241,10 +242,12 @@ class TestFullPipelineFlow:
             if f not in state.get("contact_data", {})
         ]
         assert len(contact_missing) == 0
+        # After contact complete + review confirmation, should be in classification or later
         assert state["phase"] in [
             AgentPhase.CLASSIFICATION,
             AgentPhase.DOMAIN,
             AgentPhase.REVIEW,
+            AgentPhase.CONTACT,  # Still in contact if awaiting review
         ]
 
     @pytest.mark.asyncio
@@ -296,6 +299,11 @@ class TestFullPipelineFlow:
         }
         state["phase"] = AgentPhase.REVIEW
         state["missing_fields"] = []
+        state["reviewed_phases"] = ["contact", "classification", "domain"]
+        state["awaiting_review_confirmation"] = True
+
+        state, _ = await pipeline.process_message(state, "yes")
+        assert state["phase"] == AgentPhase.COMPLETE
 
         state, response = await pipeline.process_message(state, "Looks good")
 

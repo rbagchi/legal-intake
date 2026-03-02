@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.schemas import (
     ContactInfo,
     FieldConfig,
@@ -188,3 +189,39 @@ class TestAgentConfig:
         assert field.required is True
         assert field.type == "str"
         assert field.enum_values is None
+
+
+class TestReviewConfirmationClassification:
+    """Tests for ReviewConfirmationClassification schema."""
+
+    def test_affirmative_response(self):
+        """Test creating affirmative classification."""
+        cls = ReviewConfirmationClassification(is_affirmative=True)
+        assert cls.is_affirmative is True
+        assert cls.corrections is None
+        assert cls.needs_clarification is False
+
+    def test_negative_with_corrections(self):
+        """Test classification with corrections."""
+        cls = ReviewConfirmationClassification(
+            is_affirmative=False,
+            corrections={"email": "new@test.com", "phone": "555-9999"},
+        )
+        assert cls.is_affirmative is False
+        assert cls.corrections is not None
+        assert cls.corrections["email"] == "new@test.com"
+
+    def test_needs_clarification(self):
+        """Test classification needing clarification."""
+        cls = ReviewConfirmationClassification(
+            is_affirmative=False,
+            needs_clarification=True,
+        )
+        assert cls.needs_clarification is True
+        assert cls.is_affirmative is False
+
+    def test_defaults(self):
+        """Test default values."""
+        cls = ReviewConfirmationClassification(is_affirmative=True)
+        assert cls.corrections is None
+        assert cls.needs_clarification is False

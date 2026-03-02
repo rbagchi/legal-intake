@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
 
 
@@ -89,5 +90,22 @@ class BaseLLM(ABC):
 
         Returns:
             Dictionary of extracted field values
+        """
+        pass
+
+    @abstractmethod
+    async def classify_review_response(
+        self,
+        user_message: str,
+        phase: str,
+    ) -> ReviewConfirmationClassification:
+        """Classify user's response to a review confirmation prompt.
+
+        Args:
+            user_message: User's response to "Is this correct?"
+            phase: Current phase being reviewed (contact, classification, domain)
+
+        Returns:
+            ReviewConfirmationClassification with is_affirmative, corrections, etc.
         """
         pass

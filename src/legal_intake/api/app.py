@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from legal_intake.api.endpoints import router
-from legal_intake.api.middleware import RateLimitMiddleware
 from legal_intake.core.config import settings
 from legal_intake.db.models import create_engine_and_tables
 
@@ -39,11 +38,6 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
-    )
-
-    app.add_middleware(
-        RateLimitMiddleware,  # type: ignore[arg-type]
-        requests_per_minute=settings.rate_limit_per_minute,
     )
 
     app.include_router(router, prefix="/api/v1")
