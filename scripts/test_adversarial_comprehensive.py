@@ -415,6 +415,25 @@ def generate_summary_report(all_metrics: list[ConversationMetrics], output_dir: 
 
 async def main():
     """Run comprehensive adversarial tests with all personality types."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run adversarial conversation tests")
+    parser.add_argument(
+        "--personalities",
+        "-p",
+        nargs="*",
+        choices=["informed", "confused", "suspicious", "rambling", "hostile"],
+        default=None,
+        help="Personalities to test (default: all)",
+    )
+    parser.add_argument(
+        "--max-turns",
+        "-t",
+        type=int,
+        default=30,
+        help="Maximum turns per conversation (default: 30)",
+    )
+    args = parser.parse_args()
 
     if not os.getenv("GROQ_API_KEY"):
         logger.error("Set GROQ_API_KEY environment variable")
@@ -441,13 +460,20 @@ async def main():
         },
     )
 
-    personalities_to_test = [
-        PersonalityType.INFORMED,
-        PersonalityType.CONFUSED,
-        PersonalityType.SUSPICIOUS,
-        PersonalityType.RAMBLING,
-        PersonalityType.HOSTILE,
-    ]
+    all_personalities = {
+        "informed": PersonalityType.INFORMED,
+        "confused": PersonalityType.CONFUSED,
+        "suspicious": PersonalityType.SUSPICIOUS,
+        "rambling": PersonalityType.RAMBLING,
+        "hostile": PersonalityType.HOSTILE,
+    }
+
+    if args.personalities:
+        personalities_to_test = [all_personalities[p] for p in args.personalities]
+    else:
+        personalities_to_test = list(all_personalities.values())
+
+    max_turns = args.max_turns
 
     logger.info("=" * 60)
     logger.info("COMPREHENSIVE ADVERSARIAL TEST STARTING")
@@ -463,7 +489,7 @@ async def main():
             metrics = await run_single_conversation(
                 personality=personality,
                 profile=profile,
-                max_turns=30,
+                max_turns=max_turns,
             )
             all_metrics.append(metrics)
 

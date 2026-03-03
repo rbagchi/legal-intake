@@ -208,6 +208,7 @@ class DumbLLM(BaseLLM):
         self,
         user_message: str,
         phase: str,
+        current_data: dict[str, Any] | None = None,
     ) -> ReviewConfirmationClassification:
         """Classify user's response to review confirmation using keyword matching."""
         user_lower = user_message.lower().strip()

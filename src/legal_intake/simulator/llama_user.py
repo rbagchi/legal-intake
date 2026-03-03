@@ -1,21 +1,21 @@
 """LlamaUser - LLM-powered user simulator with personalities.
 
 Simulates realistic users with different personality types for testing
-the intake agent's robustness.
+the intake agent's robustness. Uses LiteLLM Router for rate limiting.
 """
 
+import logging
 from enum import StrEnum
 from typing import Any
 
-from openai import AsyncOpenAI
-from openai.types.chat import ChatCompletionMessageParam
+from litellm import Router
 
 from legal_intake.core.config import settings
 
+logger = logging.getLogger(__name__)
+
 
 class PersonalityType(StrEnum):
-    """Available personality types for simulation."""
-
     INFORMED = "informed"
     CONFUSED = "confused"
     SUSPICIOUS = "suspicious"
@@ -64,8 +64,6 @@ understand the legal process. You:
 
 
 class UserProfileData:
-    """Complete user profile data for simulation."""
-
     def __init__(
         self,
         name: str = "Alex Johnson",
@@ -91,7 +89,6 @@ class UserProfileData:
         }
 
     def to_context_string(self) -> str:
-        """Convert profile to context string for the LLM."""
         lines = [
             f"Your name: {self.name}",
             f"Your email: {self.email}",
@@ -106,44 +103,89 @@ class UserProfileData:
 
 DEFAULT_PROFILE = UserProfileData()
 
+DEFAULT_USER_MODELS = {
+    "nvidia": "moonshotai/kimi-k2-instruct",
+    "groq": "moonshotai/kimi-k2-instruct-0905",
+}
+
 
 class LlamaUser:
-    """LLM-powered user simulator with personality."""
+    """LLM-powered user simulator with personality using LiteLLM Router."""
 
     def __init__(
         self,
         personality: PersonalityType = PersonalityType.INFORMED,
         profile: UserProfileData | None = None,
-        model: str = "llama-3.1-8b-instant",
+        model: str | None = None,
+        provider: str = "groq",
         api_key: str | None = None,
     ) -> None:
-        """Initialize LlamaUser.
-
-        Args:
-            personality: Personality type for this user
-            profile: User's profile data
-            model: Groq model to use (default: llama-3.1-8b-instant, cheapest at $0.05/$0.08)
-            api_key: Groq API key (defaults to settings)
-        """
         self.personality = personality
         self.profile = profile or DEFAULT_PROFILE
-        self.model = model
-        self._api_key = api_key or settings.groq_api_key
-        self._client: AsyncOpenAI | None = None
-        self.conversation_history: list[ChatCompletionMessageParam] = []
-        self.turn_count = 0
+        self.provider = provider
+        self.model = model or DEFAULT_USER_MODELS.get(provider, "moonshotai/kimi-k2-instruct")
+        if api_key:
+            self._api_key = api_key
+        elif provider == "nvidia":
+            self._api_key = settings.nvidia_api_key
+        else:
+            self._api_key = settings.groq_api_key
 
-    def _get_client(self) -> AsyncOpenAI:
-        """Get or create OpenAI client for Groq."""
-        if self._client is None:
-            self._client = AsyncOpenAI(
-                api_key=self._api_key,
-                base_url="https://api.groq.com/openai/v1",
+        self.conversation_history: list[dict[str, str]] = []
+        self.turn_count = 0
+        self._call_count = 0
+        self._router: Router | None = None
+
+        logger.info(f"[LlamaUser] Initialized: provider={provider}, model={self.model}")
+
+    def _build_model_list(self) -> list[dict[str, Any]]:
+        rpm = settings.rate_limit_per_minute
+
+        if self.provider == "groq":
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": f"groq/{self.model}",
+                        "api_key": self._api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+        elif self.provider == "nvidia":
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": f"nvidia_nim/{self.model}",
+                        "api_key": self._api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+        else:
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": self.model,
+                        "api_key": self._api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+
+    def _get_router(self) -> Router:
+        if self._router is None:
+            self._router = Router(
+                model_list=self._build_model_list(),
+                routing_strategy="simple-shuffle",
+                num_retries=3,
+                retry_after=10,
             )
-        return self._client
+        return self._router
 
     def _build_system_prompt(self) -> str:
-        """Build system prompt for the personality."""
         personality_prompt = PERSONALITY_PROMPTS[self.personality]
         profile_context = self.profile.to_context_string()
 
@@ -162,94 +204,76 @@ IMPORTANT RULES:
 5. Never break character or mention being an AI
 6. Respond as if you are talking to a legal intake assistant"""
 
+    async def _call_llm(self, messages: list[dict[str, str]], temperature: float = 0.8) -> str:
+        self._call_count += 1
+        call_id = self._call_count
+
+        logger.info(f"[LlamaUser #{call_id}] calling LLM")
+
+        router = self._get_router()
+        response = await router.acompletion(
+            model="default",
+            messages=messages,
+            temperature=temperature,
+            max_tokens=150,
+        )
+
+        content = response.choices[0].message.content or ""
+        logger.info(f"[LlamaUser #{call_id}] Success: {len(content)} chars")
+        return content
+
     async def respond(self, agent_message: str) -> str:
-        """Generate a response to the agent's message.
-
-        Args:
-            agent_message: Message from the intake agent
-
-        Returns:
-            User's response based on personality and profile
-        """
         self.turn_count += 1
-        client = self._get_client()
 
-        messages: list[ChatCompletionMessageParam] = [
+        messages: list[dict[str, str]] = [
             {"role": "system", "content": self._build_system_prompt()}
         ]
         for msg in self.conversation_history:
             messages.append(msg)
         messages.append({"role": "user", "content": f"Assistant: {agent_message}"})
 
-        response = await client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=0.8,
-            max_tokens=150,
-        )
-
-        user_response = response.choices[0].message.content or "I'm not sure."
-
-        self.conversation_history.append({"role": "user", "content": f"Assistant: {agent_message}"})
-        self.conversation_history.append({"role": "assistant", "content": user_response})
-
-        return user_response
+        try:
+            user_response = await self._call_llm(messages, temperature=0.8)
+            self.conversation_history.append(
+                {"role": "user", "content": f"Assistant: {agent_message}"}
+            )
+            self.conversation_history.append({"role": "assistant", "content": user_response})
+            return user_response
+        except Exception as e:
+            logger.error(f"[LlamaUser] Error: {e}")
+            return "I'm not sure."
 
     async def start_conversation(self) -> str:
-        """Generate an initial message to start the conversation.
-
-        Returns:
-            Initial user message
-        """
         self.turn_count = 1
-        client = self._get_client()
 
         system_prompt = f"""{self._build_system_prompt()}
 
 You are starting a conversation with a legal intake assistant.
 Send your first message seeking help. Keep it brief - 1-2 sentences."""
 
-        messages: list[ChatCompletionMessageParam] = [{"role": "system", "content": system_prompt}]
-        response = await client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=0.9,
-            max_tokens=100,
-        )
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
 
-        initial_message = response.choices[0].message.content or (
-            f"Hi, I need help with a legal issue. {self.profile.issue_summary}"
-        )
-
-        self.conversation_history.append({"role": "user", "content": initial_message})
-        return initial_message
+        try:
+            initial_message = await self._call_llm(messages, temperature=0.9)
+            self.conversation_history.append({"role": "user", "content": initial_message})
+            return initial_message
+        except Exception as e:
+            logger.error(f"[LlamaUser] Error: {e}")
+            return f"Hi, I need help with a legal issue. {self.profile.issue_summary}"
 
     def reset(self) -> None:
-        """Reset the simulator for a new conversation."""
         self.conversation_history = []
         self.turn_count = 0
 
-    def get_conversation_log(self) -> list[ChatCompletionMessageParam]:
-        """Get the full conversation log."""
+    def get_conversation_log(self) -> list[dict[str, str]]:
         return list(self.conversation_history)
 
     def close(self) -> None:
-        """Close the client."""
-        if self._client:
-            self._client = None
+        self._router = None
 
 
 async def create_llama_user(
     personality: PersonalityType = PersonalityType.INFORMED,
     profile: UserProfileData | None = None,
 ) -> LlamaUser:
-    """Factory function to create a LlamaUser.
-
-    Args:
-        personality: Personality type
-        profile: User profile data
-
-    Returns:
-        Configured LlamaUser instance
-    """
     return LlamaUser(personality=personality, profile=profile)

@@ -1,29 +1,61 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 14 Complete - Adversarial Testing & Metrics Collection
+## Status: Milestone 16 Complete - Router-based Rate Limiting
 
 ---
 
 ## Completed
 
-### Milestone 14: Adversarial Testing & Metrics Collection
+### Milestone 16: Router-based Rate Limiting with Instructor
 
 **Completed Work**:
-1. ✅ **Created comprehensive test script** - `scripts/test_adversarial_comprehensive.py`
-2. ✅ **Tests all 5 personality types** - INFORMED, CONFUSED, SUSPICIOUS, RAMBLING, HOSTILE
-3. ✅ **Collects quality metrics** - Helpfulness, Efficiency, Empathy, Clarity, Patience (1-5 scale)
-4. ✅ **Generates transcripts** - Full conversation logs saved to `llm/test_results/`
-5. ✅ **LLM-based evaluation** - Uses same model to score conversations
-6. ✅ **Summary report generation** - Aggregate metrics and recommendations
+1. ✅ **Replaced ChatLiteLLM with Router** - LiteLLM Router properly enforces `rpm` limits
+2. ✅ **Added Instructor for structured output** - Cleaner than LangChain for single-shot extraction
+3. ✅ **Fixed template escaping** - JSON in prompts no longer parsed as LangChain variables
+4. ✅ **Updated LlamaUser** - Uses Router for rate limiting
+5. ✅ **Removed langchain-litellm dependency** - Simplified to Router + instructor
 
-**Key Bug Fixed**:
-- Removed `domain_confirmed` from `CLASSIFICATION_REQUIRED` - was causing infinite loop
-- Success rate improved from 20% to 60%
+**Key Changes**:
+- `src/legal_intake/llm/litellm_facade.py` - Uses Router + instructor
+- `src/legal_intake/simulator/llama_user.py` - Uses Router for rate limiting
+- Added dependency: `instructor`
+- Removed dependency: `langchain-litellm`
 
-**Test Results**:
-- Success Rate: 60% (3/5 personalities completed)
-- Avg Completion: 73%
-- Remaining Issues: Domain phase extraction loops for some personalities
+**Architecture**:
+- `LiteLLMFacade` uses Router with `rpm` parameter (token bucket algorithm)
+- Instructor wraps `router.acompletion` for async structured extraction
+- Pydantic schemas define response models
+- Router handles retries automatically (num_retries=3, retry_after=10s)
+
+### Milestone 15: LiteLLM Integration with LangChain Structured Output
+
+**Completed Work**:
+1. ✅ **Implemented LiteLLM facade** - Unified LLM interface across Groq, NVIDIA, OpenAI
+2. ✅ **Added LangChain structured output** - `with_structured_output()` with `function_calling` method
+3. ✅ **Built-in rate limiting** - LiteLLM handles RPM/TPM limits automatically
+4. ✅ **Singleton pattern** - Single shared instance for rate limit coordination
+5. ✅ **Updated LlamaUser** - Uses LiteLLM for user simulation
+6. ✅ **Updated notebook** - Uses `get_litellm_facade()` instead of `LLMFacade`
+
+**Key Changes**:
+- New file: `src/legal_intake/llm/litellm_facade.py`
+- Updated: `src/legal_intake/simulator/llama_user.py` - uses LiteLLM directly
+- Updated: `notebooks/generate_all_conversations.ipynb` - uses LiteLLM facade
+- Dependencies added: `litellm`, `langchain-litellm`
+
+**Architecture**:
+- `LiteLLMFacade` implements `BaseLLM` interface (drop-in replacement)
+- Uses `ChatLiteLLM` from `langchain_litellm` for LangChain compatibility
+- Structured output via `with_structured_output(schema, method="function_calling")`
+- Pydantic schemas define field names and descriptions (no hardcoding)
+
+**Turn Budget**:
+- Contact: 4 fields × 3 = 12 turns
+- Classification: 2 fields × 3 = 6 turns
+- Domain: 6 fields × 3 = 18 turns
+- Review: 1 field × 3 = 3 turns
+- Buffer: 6 turns
+- **Recommended max_turns: 45**
 
 ### Milestone 13: Review State Persistence & LLM Response Classification
 
@@ -51,18 +83,37 @@
 
 ## Blockers
 
-None - testing complete. See recommendations below.
+None - Router-based rate limiting working.
 
 **Known Issues**:
-- Domain phase can still get stuck asking "Which state?" repeatedly
-- Extraction works in isolation but fails in full conversation flow
-- Low quality scores across all personalities (avg 1.0/5)
+- Default `rate_limit_per_minute=5` is conservative; increased to 10 in `.env`
+- NVIDIA API may still return 429 under heavy load (Router retries automatically)
+- Groq has daily limit (1000 RPD) - switch to NVIDIA if exhausted
+- **Embedded corrections missed** - User said "Yep, that's right—except I go by Casey, not Cassandra" but system treated as confirmation
+
+**Embedded Correction Issue** (rambling personality test):
+- User: "Yep, that's right—oh, except I go by Casey, not Cassandra... Casey is fine"
+- System: Treated as `is_affirmative=True` with no corrections
+- Root cause: `classify_review_response()` prompt frames as binary (confirm OR correct)
+- User's "except" signal was ignored
+
+**Improvement Options**:
+1. **Update system prompt** to recognize mixed responses:
+   ```
+   A user may confirm most information while correcting specific fields.
+   Look for "except", "actually", "but", "no wait" within affirmative responses.
+   ```
+2. **Add few-shot examples** to prompt:
+   ```
+   "Yes that's right, except my name is John not Jon"
+   → is_affirmative=True, corrections={"full_name": "John"}
+   ```
+3. **Post-processing keyword scan** for correction indicators before finalizing `is_affirmative=True`
 
 **Recommended Next Steps**:
-1. Add extraction retry limits (max 2-3 attempts per field)
-2. Implement loop detection in react_agent.py
-3. Add empathetic response templates
-4. Vary question phrasing when re-asking
+1. Implement embedded correction detection (option 1 or 2 recommended)
+2. Monitor extraction quality across personality types
+3. Consider type checker fixes for `ty` errors (non-blocking)
 
 ---
 
@@ -72,25 +123,31 @@ None - testing complete. See recommendations below.
   - Run `make lint` to check code quality before committing
   - Run `make test` to run tests before committing
   - Both must pass before checking in any changes
-- Prioritizing simplicity and idiomatic Python
-- Each milestone has a runnable Jupyter notebook for review
-- DumbLLM/DumbUser for deterministic unit tests
-- Real LLM only for integration tests and demos
-- NVIDIA NIM uses OpenAI-compatible API with base_url override
-- Default model is `moonshotai/kimi-k2-instruct` for NVIDIA NIM
-- Milestone 12 demonstrates LLM-guided natural conversation (no keyword matching)
-- Review steps are internal to agent instance (not persisted in state)
-- LangChain structured output with `json_schema` method for reliable extraction
-- **API rate limiting removed** - use load balancer if needed for production
-- **LLM rate limiting active** - protects external API quota (default: 5/min, 100/session)
-- **LLM call logging added** - logs when rate limits hit, waits complete, API calls start/end
-- **Adversarial test scripts**: `scripts/test_adversarial_comprehensive.py` (full flow with metrics)
-- **JSON schema compatibility** - Groq requires `additionalProperties: false` on all objects
-- **All Pydantic models** now have `model_config = {"extra": "forbid"}` for Groq compatibility
-- **classify_review_response** uses `function_calling` method (more compatible than `json_schema`)
-- **Rate limiting working** - logs show ~11s waits between API calls, respecting 5/min limit
-- **Models**: Agent uses `moonshotai/kimi-k2-instruct-0905` (Groq), User simulator uses same
-- **Natural conversation flow working** through contact → classification → domain → review → complete phases
-- **Full flow tested** - adversarial test completes with 60% success rate (improved from 20%)
-- **Metrics collection** - transcripts and quality scores saved to `llm/test_results/`
-- **See `llm/ADVERSARIAL_TEST_RESULTS.md`** for detailed analysis and recommendations
+
+- **LiteLLM Router Configuration**:
+  - `get_litellm_facade(LLMConfig(provider="nvidia"))` - creates singleton
+  - Router enforces `rpm` via token bucket algorithm
+  - Automatic retries on 429 errors (num_retries=3, retry_after=10s)
+  - Model alias: `default` maps to configured provider
+
+- **Structured Output with Instructor**:
+  - `instructor.from_litellm(router.acompletion)` wraps async completion
+  - Pydantic schemas define response models
+  - `client.chat.completions.create(response_model=Schema, ...)`
+  - Cleaner than LangChain for single-shot extraction
+
+- **Models**:
+  - Groq: `moonshotai/kimi-k2-instruct-0905`
+  - NVIDIA: `moonshotai/kimi-k2-instruct`
+  - OpenAI: `gpt-4o-mini` (fallback)
+
+- **Rate Limiting**:
+  - Router's `rpm` parameter uses token bucket (enforces limit)
+  - Configured via `settings.rate_limit_per_minute` (default: 5)
+  - Singleton Router shared across all LLM calls
+  - LlamaUser uses separate Router instance for user simulation
+
+- **Turn Budget**:
+  - 3× fields per phase minimum
+  - Contact: 12, Classification: 6, Domain: 18, Review: 3
+  - Recommended: 45 turns total

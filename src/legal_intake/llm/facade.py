@@ -22,7 +22,12 @@ from tenacity import AsyncRetrying, stop_after_attempt, wait_exponential
 
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
-from legal_intake.llm.rate_limiter import RateLimitConfig, RateLimiter
+from legal_intake.llm.rate_limiter import (
+    RateLimitConfig,
+    RateLimiter,
+    get_provider_limiter_key,
+    get_shared_rate_limiter,
+)
 from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
 
@@ -140,12 +145,19 @@ class LLMFacade(BaseLLM):
             config.model = DEFAULT_MODELS.get(config.provider, "moonshotai/kimi-k2.5")
         super().__init__(config)
         self._llm: ChatOpenAI | None = None
-        self.rate_limiter = rate_limiter or RateLimiter(
-            RateLimitConfig(
-                requests_per_minute=settings.rate_limit_per_minute,
-                requests_per_session=settings.rate_limit_per_session,
+
+        # Use shared rate limiter if not provided
+        if rate_limiter is None:
+            limiter_key = get_provider_limiter_key(config.provider, config.model)
+            self.rate_limiter = get_shared_rate_limiter(
+                limiter_key,
+                RateLimitConfig(
+                    requests_per_minute=settings.rate_limit_per_minute,
+                    requests_per_session=settings.rate_limit_per_session,
+                ),
             )
-        )
+        else:
+            self.rate_limiter = rate_limiter
         self._call_count = 0
 
     def _get_llm(self) -> ChatOpenAI:
@@ -173,32 +185,54 @@ class LLMFacade(BaseLLM):
     async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
         """Generate response from LLM with rate limiting."""
         await self.rate_limiter.acquire("llm", timeout=30.0)
+        self._call_count += 1
+        call_id = self._call_count
+        logger.info(
+            f"[API Call #{call_id}] Starting generate() for provider={self.config.provider}"
+        )
+
         try:
             async for attempt in AsyncRetrying(
-                stop=stop_after_attempt(3),
-                wait=wait_exponential(multiplier=1, min=1, max=10),
+                stop=stop_after_attempt(5),
+                wait=wait_exponential(multiplier=2, min=4, max=60),
+                reraise=True,
             ):
                 with attempt:
-                    llm = self._get_llm()
-                    self._call_count += 1
+                    try:
+                        llm = self._get_llm()
 
-                    context = self._extract_context(state) if state else ""
-                    messages = []
-                    if context:
-                        messages.append(("system", context))
-                    messages.append(("human", prompt))
+                        context = self._extract_context(state) if state else ""
+                        messages = []
+                        if context:
+                            messages.append(("system", context))
+                        messages.append(("human", prompt))
 
-                    response = await llm.ainvoke(messages)
-                    content = str(response.content) if response.content else ""
-                    return LLMResponse(
-                        content=content,
-                        finish_reason="stop",
-                        tokens_used=response.response_metadata.get("token_usage", {}).get(
+                        response = await llm.ainvoke(messages)
+                        content = str(response.content) if response.content else ""
+                        tokens = response.response_metadata.get("token_usage", {}).get(
                             "total_tokens", 0
-                        ),
-                    )
+                        )
+                        logger.info(
+                            f"[API Call #{call_id}] Success: {len(content)} chars, {tokens} tokens"
+                        )
+                        return LLMResponse(
+                            content=content,
+                            finish_reason="stop",
+                            tokens_used=tokens,
+                        )
+                    except Exception as e:
+                        error_str = str(e)
+                        if "429" in error_str or "rate_limit" in error_str.lower():
+                            attempt_num = attempt.retry_state.attempt_number
+                            logger.warning(
+                                f"[API Call #{call_id}] Rate limit hit, retry #{attempt_num}"
+                            )
+                        else:
+                            logger.error(f"[API Call #{call_id}] Error: {e}")
+                        raise
             raise RuntimeError("AsyncRetrying should not exhaust without exception")
         except Exception as e:
+            logger.error(f"[API Call #{call_id}] Failed after retries: {e}")
             return LLMResponse(content=f"Error: {e}", finish_reason="error")
 
     def _extract_context(self, state: ConversationState) -> str:
@@ -229,6 +263,9 @@ class LLMFacade(BaseLLM):
     async def extract_fields(self, text: str, fields: list[str], phase: str) -> dict[str, Any]:
         """Extract structured fields from text using LangChain structured output."""
         await self.rate_limiter.acquire("llm", timeout=30.0)
+        self._call_count += 1
+        call_id = self._call_count
+        logger.info(f"[API Call #{call_id}] Starting extract_fields() for phase={phase}")
 
         llm = self._get_llm()
 
@@ -252,9 +289,7 @@ class LLMFacade(BaseLLM):
             schema = DomainExtraction
             system_msg = "Extract domain-specific information about the user's legal situation."
 
-        structured_llm = llm.with_structured_output(schema, method="json_schema")
-        self._call_count += 1
-        logger.info(f"LLM extract_fields call #{self._call_count} for phase={phase}")
+        structured_llm = llm.with_structured_output(schema, method="function_calling")
 
         prompt = ChatPromptTemplate.from_messages(
             [
@@ -266,20 +301,39 @@ class LLMFacade(BaseLLM):
         chain = prompt | structured_llm
 
         try:
-            result = cast(
-                ContactExtraction | IssueExtraction | DomainExtraction,
-                await chain.ainvoke({"input": text}),
-            )
-            if result is None:
-                logger.warning(f"LLM extract_fields returned None for phase={phase}")
-                return {}
-            data = result.model_dump()
-            if "legal_domain" in data:
-                data["legal_domain"] = normalize_domain(data["legal_domain"])
-            logger.info(f"LLM extract_fields completed: {list(data.keys())}")
-            return {k: v for k, v in data.items() if v is not None}
+            async for attempt in AsyncRetrying(
+                stop=stop_after_attempt(5),
+                wait=wait_exponential(multiplier=2, min=4, max=60),
+                reraise=True,
+            ):
+                with attempt:
+                    try:
+                        result = cast(
+                            ContactExtraction | IssueExtraction | DomainExtraction,
+                            await chain.ainvoke({"input": text}),
+                        )
+                        if result is None:
+                            logger.warning(f"[API Call #{call_id}] extract_fields returned None")
+                            return {}
+                        data = result.model_dump()
+                        if "legal_domain" in data:
+                            data["legal_domain"] = normalize_domain(data["legal_domain"])
+                        logger.info(
+                            f"[API Call #{call_id}] extract_fields success: {list(data.keys())}"
+                        )
+                        return {k: v for k, v in data.items() if v is not None}
+                    except Exception as e:
+                        error_str = str(e)
+                        if "429" in error_str or "rate_limit" in error_str.lower():
+                            attempt_num = attempt.retry_state.attempt_number
+                            logger.warning(
+                                f"[API Call #{call_id}] Rate limit hit, retry #{attempt_num}"
+                            )
+                        else:
+                            logger.error(f"[API Call #{call_id}] Error: {e}")
+                        raise
         except Exception as e:
-            logger.error(f"LLM extract_fields failed: {e}")
+            logger.error(f"[API Call #{call_id}] extract_fields failed: {e}")
             return {}
 
     async def classify_review_response(

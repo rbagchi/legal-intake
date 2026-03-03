@@ -1,0 +1,407 @@
+"""LiteLLM Facade - Unified LLM interface with built-in rate limiting.
+
+Uses LiteLLM Router for:
+- Unified API across providers (Groq, NVIDIA, OpenAI)
+- Built-in rate limiting via rpm parameter (token bucket)
+- Automatic failover between providers
+- Instructor for structured output
+"""
+
+import json
+import logging
+from typing import Any
+
+import instructor
+from litellm.router import Router
+from pydantic import BaseModel, Field
+
+from legal_intake.core.config import settings
+from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
+from legal_intake.llm.schemas import ReviewConfirmationClassification
+from legal_intake.state.conversation import ConversationState
+
+logger = logging.getLogger(__name__)
+
+_instance: "LiteLLMFacade | None" = None
+
+VALID_DOMAINS = [
+    "landlord_tenant",
+    "family_law",
+    "personal_injury",
+    "employment_law",
+    "contract_law",
+    "consumer_legal",
+    "immigration",
+    "criminal_defense",
+]
+
+
+def normalize_domain(domain: str | None) -> str | None:
+    if not domain:
+        return None
+    domain_lower = domain.lower().strip()
+    if domain_lower in VALID_DOMAINS:
+        return domain_lower
+    mappings = {
+        "landlord-tenant": "landlord_tenant",
+        "landlord tenant": "landlord_tenant",
+        "housing": "landlord_tenant",
+        "housing law": "landlord_tenant",
+        "real estate": "landlord_tenant",
+        "family": "family_law",
+        "injury": "personal_injury",
+        "employment": "employment_law",
+        "contract": "contract_law",
+        "consumer": "consumer_legal",
+    }
+    return mappings.get(domain_lower)
+
+
+class ContactExtraction(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    full_name: str | None = Field(default=None, description="User's full name")
+    email: str | None = Field(default=None, description="User's email address")
+    phone: str | None = Field(default=None, description="User's phone number")
+    preferred_contact: str | None = Field(
+        default=None, description="Preferred contact method: email, phone, or sms"
+    )
+
+
+class IssueExtraction(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    issue_summary: str | None = Field(default=None, description="A concise 1-2 sentence summary")
+    legal_domain: str | None = Field(
+        default=None,
+        description=f"Legal domain - MUST be one of: {', '.join(VALID_DOMAINS)}",
+    )
+
+
+class DomainExtraction(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    state: str | None = Field(
+        default=None, description="US state where property/incident is located"
+    )
+    deposit_amount: str | None = Field(default=None, description="Security deposit amount")
+    has_written_lease: bool | None = Field(
+        default=None, description="Whether there is a written lease"
+    )
+    has_photos: bool | None = Field(default=None, description="Whether user has photos")
+    has_checklist: bool | None = Field(
+        default=None, description="Whether user has move-in checklist"
+    )
+    move_out_date: str | None = Field(
+        default=None, description="Move-out date or time since moved out"
+    )
+
+
+class ReviewResponseModel(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    is_affirmative: bool = Field(description="True if user confirms")
+    corrections: dict[str, str] | None = Field(
+        default=None, description="Fields to correct with new values"
+    )
+    needs_clarification: bool = Field(default=False, description="True if response is ambiguous")
+
+
+class LiteLLMFacade(BaseLLM):
+    """Singleton facade for LiteLLM Router with unified rate limiting."""
+
+    def __new__(cls, config: LLMConfig | None = None) -> "LiteLLMFacade":
+        global _instance
+        if _instance is None:
+            _instance = super().__new__(cls)
+            _instance._initialized = False
+        return _instance
+
+    def __init__(self, config: LLMConfig | None = None) -> None:
+        if self._initialized:
+            return
+        self._initialized = True
+
+        if config is None:
+            config = LLMConfig()
+        super().__init__(config)
+
+        self._call_count = 0
+        self._router: Router | None = None
+        self._client: instructor.Instructor | None = None
+
+        logger.info(
+            f"[LiteLLM] Initialized singleton: provider={self.config.provider}, "
+            f"model={self.config.model}"
+        )
+
+    def _build_model_list(self) -> list[dict[str, Any]]:
+        rpm = settings.rate_limit_per_minute
+        model_name = self.config.model or "moonshotai/kimi-k2-instruct"
+
+        if self.config.provider == "groq":
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": f"groq/{model_name}",
+                        "api_key": settings.groq_api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+        elif self.config.provider == "nvidia":
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": f"nvidia_nim/{model_name}",
+                        "api_key": settings.nvidia_api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+        else:
+            return [
+                {
+                    "model_name": "default",
+                    "litellm_params": {
+                        "model": model_name,
+                        "api_key": settings.openai_api_key,
+                        "rpm": rpm,
+                    },
+                }
+            ]
+
+    def _get_router(self) -> Router:
+        if self._router is None:
+            self._router = Router(
+                model_list=self._build_model_list(),
+                routing_strategy="simple-shuffle",
+                num_retries=3,
+                retry_after=10,
+            )
+            self._client = instructor.from_litellm(self._router.acompletion)
+        return self._router
+
+    def _get_client(self) -> instructor.Instructor:
+        self._get_router()
+        return self._client
+
+    async def generate(
+        self,
+        prompt: str,
+        state: ConversationState | None = None,
+    ) -> LLMResponse:
+        self._call_count += 1
+        call_id = self._call_count
+
+        messages: list[dict[str, str]] = []
+        if state:
+            context = self._extract_context(state)
+            if context:
+                messages.append({"role": "system", "content": context})
+        messages.append({"role": "user", "content": prompt})
+
+        logger.info(f"[LiteLLM #{call_id}] generate")
+
+        try:
+            router = self._get_router()
+            response = await router.acompletion(
+                model="default",
+                messages=messages,
+                temperature=self.config.temperature,
+            )
+            content = response.choices[0].message.content or ""
+            tokens = response.usage.total_tokens if response.usage else 0
+
+            logger.info(f"[LiteLLM #{call_id}] Success: {len(content)} chars, {tokens} tokens")
+            return LLMResponse(
+                content=content,
+                finish_reason="stop",
+                tokens_used=tokens,
+            )
+        except Exception as e:
+            logger.error(f"[LiteLLM #{call_id}] generate error: {e}")
+            return LLMResponse(content=f"Error: {e}", finish_reason="error")
+
+    def _extract_context(self, state: ConversationState) -> str:
+        parts: list[str] = []
+        phase = state.get("phase")
+        if phase:
+            parts.append(f"Current phase: {phase}")
+        contact = state.get("contact_data")
+        if contact:
+            parts.append(f"Contact: {json.dumps(contact, default=str)}")
+        issue = state.get("issue_data")
+        if issue:
+            parts.append(f"Issue: {json.dumps(issue, default=str)}")
+        return "\n".join(parts) if parts else ""
+
+    async def classify_domain(
+        self,
+        issue_summary: str,
+        domain_descriptions: str,
+    ) -> str:
+        prompt = (
+            f"Classify this legal issue into one of these domains:\n"
+            f"{domain_descriptions}\n\n"
+            f"Issue: {issue_summary}\n\n"
+            f"Respond with ONLY the domain name."
+        )
+        response = await self.generate(prompt)
+        return normalize_domain(response.content.strip()) or "landlord_tenant"
+
+    async def extract_fields(
+        self,
+        text: str,
+        fields: list[str],
+        phase: str,
+    ) -> dict[str, Any]:
+        self._call_count += 1
+        call_id = self._call_count
+        logger.info(f"[LiteLLM #{call_id}] extract_fields for phase={phase}")
+
+        if phase == "contact":
+            schema = ContactExtraction
+            system_msg = "Extract contact information from the user message."
+        elif phase == "classification":
+            schema = IssueExtraction
+            domains_str = ", ".join(VALID_DOMAINS)
+            system_msg = (
+                f"Analyze the user's legal issue. "
+                f"1. Create a concise 1-2 sentence summary. "
+                f"2. Classify the domain as one of: {domains_str}. "
+                f"For landlord/tenant issues, use 'landlord_tenant'."
+            )
+        else:
+            schema = DomainExtraction
+            system_msg = "Extract domain-specific information about the user's legal situation."
+
+        try:
+            client = self._get_client()
+            result = await client.chat.completions.create(
+                model="default",
+                response_model=schema,
+                messages=[
+                    {"role": "system", "content": system_msg},
+                    {"role": "user", "content": text},
+                ],
+                temperature=self.config.temperature,
+                max_retries=3,
+            )
+
+            data = result.model_dump()
+
+            if "legal_domain" in data:
+                data["legal_domain"] = normalize_domain(data["legal_domain"])
+
+            result_dict = {k: v for k, v in data.items() if v is not None}
+
+            logger.info(f"[LiteLLM #{call_id}] extract_fields success: {list(result_dict.keys())}")
+            return result_dict
+
+        except Exception as e:
+            logger.error(f"[LiteLLM #{call_id}] extract_fields error: {e}")
+            return {}
+
+    async def classify_review_response(
+        self,
+        user_message: str,
+        phase: str,
+        current_data: dict[str, Any] | None = None,
+    ) -> ReviewConfirmationClassification:
+        self._call_count += 1
+        call_id = self._call_count
+        logger.info(f"[LiteLLM #{call_id}] classify_review for phase={phase}")
+
+        valid_fields = self._get_valid_fields_for_phase(phase)
+        data_context = json.dumps(current_data or {}, default=str)
+        valid_fields_str = ", ".join(valid_fields)
+
+        system_msg = f"""Analyze the user's response to a confirmation request.
+The assistant asked "Is this correct?" and showed this data: {data_context}
+
+Determine:
+1. Is the user confirming the information is correct?
+2. If not, are they providing corrections?
+Extract corrections using EXACTLY these field names: {valid_fields_str}
+3. Is the response ambiguous and needs clarification?"""
+
+        try:
+            client = self._get_client()
+            result = await client.chat.completions.create(
+                model="default",
+                response_model=ReviewResponseModel,
+                messages=[
+                    {"role": "system", "content": system_msg},
+                    {"role": "user", "content": user_message},
+                ],
+                temperature=self.config.temperature,
+                max_retries=3,
+            )
+
+            logger.info(
+                f"[LiteLLM #{call_id}] classify_review success: affirmative={result.is_affirmative}"
+            )
+
+            return ReviewConfirmationClassification(
+                is_affirmative=result.is_affirmative,
+                corrections=result.corrections,
+                needs_clarification=result.needs_clarification,
+            )
+
+        except Exception as e:
+            logger.error(f"[LiteLLM #{call_id}] classify_review error: {e}")
+            return ReviewConfirmationClassification(
+                is_affirmative=False,
+                needs_clarification=True,
+            )
+
+    def _get_valid_fields_for_phase(self, phase: str) -> list[str]:
+        if phase == "contact":
+            return ["full_name", "email", "phone", "preferred_contact"]
+        if phase == "classification":
+            return ["issue_summary", "legal_domain"]
+        if phase == "domain":
+            return [
+                "state",
+                "deposit_amount",
+                "move_out_date",
+                "has_written_lease",
+                "has_checklist",
+                "has_photos",
+            ]
+        if phase == "review":
+            return [
+                "full_name",
+                "email",
+                "phone",
+                "preferred_contact",
+                "issue_summary",
+                "legal_domain",
+                "state",
+                "deposit_amount",
+                "move_out_date",
+                "has_written_lease",
+                "has_checklist",
+                "has_photos",
+            ]
+        return []
+
+    @property
+    def call_count(self) -> int:
+        return self._call_count
+
+    def close(self) -> None:
+        self._router = None
+        self._client = None
+
+    @classmethod
+    def reset(cls) -> None:
+        global _instance
+        _instance = None
+
+
+def get_litellm_facade(config: LLMConfig | None = None) -> LiteLLMFacade:
+    return LiteLLMFacade(config)

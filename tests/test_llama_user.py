@@ -92,7 +92,7 @@ class TestLlamaUserInit:
         user = LlamaUser()
         assert user.personality == PersonalityType.INFORMED
         assert user.profile == DEFAULT_PROFILE
-        assert user.model == "llama-3.1-8b-instant"
+        assert user.model == "moonshotai/kimi-k2-instruct-0905"
         assert user.turn_count == 0
         assert user.conversation_history == []
 

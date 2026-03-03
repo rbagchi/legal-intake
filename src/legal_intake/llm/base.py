@@ -98,6 +98,7 @@ class BaseLLM(ABC):
         self,
         user_message: str,
         phase: str,
+        current_data: dict[str, Any] | None = None,
     ) -> ReviewConfirmationClassification:
         """Classify user's response to a review confirmation prompt.
 

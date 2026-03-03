@@ -1,12 +1,55 @@
 """Rate limiter using token bucket algorithm with SQLite persistence."""
 
 import asyncio
+import logging
 import sqlite3
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+
+logger = logging.getLogger(__name__)
+
+# Global shared rate limiters by key (provider_model format)
+_shared_limiters: dict[str, "RateLimiter"] = {}
+_shared_lock = Lock()
+
+
+def get_shared_rate_limiter(key: str, config: "RateLimitConfig | None" = None) -> "RateLimiter":
+    """Get or create a shared rate limiter for a given key.
+
+    Args:
+        key: Unique identifier (e.g., "groq_kimi", "nvidia_kimi", "groq_llama")
+        config: Rate limit configuration (only used on first creation)
+
+    Returns:
+        Shared RateLimiter instance
+    """
+    with _shared_lock:
+        if key not in _shared_limiters:
+            _shared_limiters[key] = RateLimiter(config)
+            logger.info(f"[RateLimiter] Created new shared limiter for '{key}'")
+        return _shared_limiters[key]
+
+
+def get_provider_limiter_key(provider: str, model: str) -> str:
+    """Generate a rate limiter key from provider and model.
+
+    Args:
+        provider: Provider name (groq, nvidia, etc.)
+        model: Model name
+
+    Returns:
+        Key string like "groq_kimi" or "nvidia_kimi"
+    """
+    # Normalize model name to short form
+    model_short = model.split("/")[-1].split("-")[0].lower()
+    if "kimi" in model.lower():
+        model_short = "kimi"
+    elif "llama" in model.lower():
+        model_short = "llama"
+    return f"{provider}_{model_short}"
 
 
 @dataclass
@@ -128,10 +171,20 @@ class RateLimiter:
     async def acquire(self, key: str = "default", timeout: float = 30.0) -> bool:
         """Acquire a token, waiting if necessary."""
         deadline = time.time() + timeout
+        wait_count = 0
         while time.time() < deadline:
             if self.try_acquire(key):
+                if wait_count > 0:
+                    logger.info(f"[RateLimiter] Acquired after {wait_count} waits")
                 return True
+            wait_count += 1
+            if wait_count == 1:
+                status = self.get_status(key)
+                avail = status["available_tokens"]
+                max_t = status["max_tokens"]
+                logger.info(f"[RateLimiter] Waiting for token ({avail:.1f}/{max_t})")
             await asyncio.sleep(0.1)
+        logger.warning(f"[RateLimiter] Timeout after {wait_count} waits")
         return False
 
     def reset(self, key: str = "default") -> None:

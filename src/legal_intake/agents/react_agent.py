@@ -50,11 +50,17 @@ def format_data_summary(data: dict, phase: str) -> str:
         domain_display = domain_desc.display_name if domain_desc else domain
         return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
     elif phase == "domain":
+        written_lease = data.get("has_written_lease")
+        photos = data.get("has_photos")
+        written_lease_str = (
+            "Yes" if written_lease is True else "No" if written_lease is False else "Not specified"
+        )
+        photos_str = "Yes" if photos is True else "No" if photos is False else "Not specified"
         return (
             f"State: {data.get('state', 'N/A')}\n"
             f"Deposit Amount: {data.get('deposit_amount', 'N/A')}\n"
-            f"Written Lease: {'Yes' if data.get('has_written_lease') else 'No'}\n"
-            f"Photos Available: {'Yes' if data.get('has_photos') else 'No'}"
+            f"Written Lease: {written_lease_str}\n"
+            f"Photos Available: {photos_str}"
         )
     return json.dumps(data, indent=2)
 
@@ -121,7 +127,11 @@ class ReActInterviewAgent(BaseAgent):
 
         if user_message:
             if self._awaiting_review_confirmation:
-                state = await self._handle_review_response(state, user_message, phase)
+                state, review_response = await self._handle_review_response(
+                    state, user_message, phase
+                )
+                if review_response:
+                    return state, review_response
             else:
                 state = await self._extract_and_process(state, user_message)
 
@@ -146,6 +156,15 @@ class ReActInterviewAgent(BaseAgent):
                 action="transition_phase",
                 observation=f"New phase: {state.get('phase')}",
             )
+
+        # Handle REVIEW phase - show final summary for confirmation
+        phase = state.get("phase", AgentPhase.CONTACT)
+        if phase == AgentPhase.REVIEW:
+            reviewed_phases = state.get("reviewed_phases", [])
+            if "review" not in reviewed_phases and not self._awaiting_review_confirmation:
+                self._awaiting_review_confirmation = True
+                state["awaiting_review_confirmation"] = True
+                return self._generate_review_response(state, AgentPhase.REVIEW)
 
         if state.get("phase") == AgentPhase.COMPLETE:
             return state, AgentResponse(
@@ -267,66 +286,76 @@ class ReActInterviewAgent(BaseAgent):
         state: ConversationState,
         user_message: str,
         phase: AgentPhase,
-    ) -> ConversationState:
-        """Handle user response to review confirmation."""
-        user_lower = user_message.lower().strip()
+    ) -> tuple[ConversationState, AgentResponse | None]:
+        """Handle user response to review confirmation using LLM classification.
 
-        affirmative = any(
-            word in user_lower
-            for word in [
-                "yes",
-                "correct",
-                "right",
-                "looks good",
-                "that's right",
-                "ok",
-                "okay",
-                "sure",
-                "accurate",
-                "perfect",
-            ]
-        )
-        negative = any(
-            word in user_lower
-            for word in [
-                "no",
-                "wrong",
-                "incorrect",
-                "change",
-                "edit",
-                "fix",
-                "update",
-                "actually",
-                "not",
-            ]
+        Returns:
+            Tuple of (updated_state, optional_response).
+            If response is not None, it should be returned immediately.
+        """
+        data_key = DATA_KEYS.get(phase, "")
+        current_data = state.get(data_key, {})
+
+        classification = await self.llm.classify_review_response(
+            user_message=user_message,
+            phase=phase.value,
+            current_data=current_data,
         )
 
-        if affirmative:
+        self._add_reasoning(
+            thought="Classified user review response",
+            action="classify_review_response",
+            observation=f"affirmative={classification.is_affirmative}, "
+            f"corrections={classification.corrections}",
+        )
+
+        if classification.is_affirmative:
             reviewed = list(state.get("reviewed_phases", []))
             if phase.value not in reviewed:
                 reviewed.append(phase.value)
             state["reviewed_phases"] = reviewed
             self._awaiting_review_confirmation = False
+            state["awaiting_review_confirmation"] = False
             self._add_reasoning(
                 thought="User confirmed data is correct",
                 action="confirm_review",
                 observation=f"Phase {phase.value} reviewed and confirmed",
             )
-        elif negative:
-            self._awaiting_review_confirmation = False
+            return state, None
+        elif classification.corrections:
             reviewed = list(state.get("reviewed_phases", []))
             if phase.value in reviewed:
                 reviewed.remove(phase.value)
             state["reviewed_phases"] = reviewed
-            # Try to extract corrections from the user's response
-            state = await self._extract_and_process(state, user_message)
-            self._add_reasoning(
-                thought="User wants to make changes, extracting corrections",
-                action="revision_request",
-                observation="Extracted corrections from user response",
-            )
 
-        return state
+            for field_name, value in classification.corrections.items():
+                result = extract_and_store(state, field_name, value)
+                if result["success"]:
+                    state = result["new_state"]
+                    self._add_reasoning(
+                        thought=f"Applied correction for {field_name}",
+                        action="apply_correction",
+                        observation=f"Updated {field_name}={value}",
+                    )
+
+            self._awaiting_review_confirmation = True
+            state["awaiting_review_confirmation"] = True
+            self._add_reasoning(
+                thought="User provided corrections, showing updated review",
+                action="revision_request",
+                observation=f"Applied corrections: {list(classification.corrections.keys())}",
+            )
+            state, response = self._generate_review_response(state, phase)
+            return state, response
+        elif classification.needs_clarification:
+            self._add_reasoning(
+                thought="User response ambiguous",
+                action="needs_clarification",
+                observation="Asking for clarification",
+            )
+            return state, None
+
+        return state, None
 
     def _get_last_reasoning(self) -> str:
         """Get the last reasoning step as a string."""
