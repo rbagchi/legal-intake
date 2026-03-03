@@ -326,7 +326,23 @@ Determine:
 1. Is the user confirming the information is correct?
 2. If not, are they providing corrections?
 Extract corrections using EXACTLY these field names: {valid_fields_str}
-3. Is the response ambiguous and needs clarification?"""
+3. Is the response ambiguous and needs clarification?
+
+IMPORTANT: A response containing correction indicators like "except", "but", "actually", 
+"no wait", "oh", or similar qualifiers should be treated as a CORRECTION, not a confirmation.
+Even if the response starts with "yes" or "correct", embedded corrections take precedence.
+
+Examples:
+- "Yes, that's right, except my name is John not Jon" 
+  → is_affirmative=False, corrections={{"full_name": "John"}}
+- "Perfect! But the deposit was $1,500 not $3,000" 
+  → is_affirmative=False, corrections={{"deposit_amount": "$1,500"}}
+- "Yep, that's right—oh, except I go by Casey, not Cassandra"
+  → is_affirmative=False, corrections={{"full_name": "Casey"}}
+- "Looks good" (no qualifiers) 
+  → is_affirmative=True
+- "Yes, that's correct" (no corrections embedded)
+  → is_affirmative=True"""
 
         try:
             client = self._get_client()
