@@ -7,6 +7,9 @@ Uses LiteLLM Router for:
 - Instructor for structured output
 """
 
+# pyright: reportUnknownArgumentType=false
+# pyright: reportInvalidTypeArguments=false
+
 import json
 import logging
 from typing import Any
@@ -186,6 +189,7 @@ class LiteLLMFacade(BaseLLM):
 
     def _get_client(self) -> instructor.Instructor:
         self._get_router()
+        assert self._client is not None
         return self._client
 
     async def generate(
@@ -207,7 +211,7 @@ class LiteLLMFacade(BaseLLM):
 
         try:
             router = self._get_router()
-            response = await router.acompletion(
+            response = await router.acompletion(  # ty: ignore[no-matching-overload]
                 model="default",
                 messages=messages,
                 temperature=self.config.temperature,
@@ -280,7 +284,7 @@ class LiteLLMFacade(BaseLLM):
 
         try:
             client = self._get_client()
-            result = await client.chat.completions.create(
+            result = await client.chat.completions.create(  # type: ignore[invalid-await]
                 model="default",
                 response_model=schema,
                 messages=[
@@ -346,7 +350,7 @@ Examples:
 
         try:
             client = self._get_client()
-            result = await client.chat.completions.create(
+            result = await client.chat.completions.create(  # type: ignore[invalid-await]
                 model="default",
                 response_model=ReviewResponseModel,
                 messages=[

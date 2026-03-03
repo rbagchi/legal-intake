@@ -89,26 +89,9 @@ None - Router-based rate limiting working.
 - Default `rate_limit_per_minute=5` is conservative; increased to 10 in `.env`
 - NVIDIA API may still return 429 under heavy load (Router retries automatically)
 - Groq has daily limit (1000 RPD) - switch to NVIDIA if exhausted
-- **Embedded corrections missed** - User said "Yep, that's right—except I go by Casey, not Cassandra" but system treated as confirmation
 
-**Embedded Correction Issue** (rambling personality test):
-- User: "Yep, that's right—oh, except I go by Casey, not Cassandra... Casey is fine"
-- System: Treated as `is_affirmative=True` with no corrections
-- Root cause: `classify_review_response()` prompt frames as binary (confirm OR correct)
-- User's "except" signal was ignored
-
-**Improvement Options**:
-1. **Update system prompt** to recognize mixed responses:
-   ```
-   A user may confirm most information while correcting specific fields.
-   Look for "except", "actually", "but", "no wait" within affirmative responses.
-   ```
-2. **Add few-shot examples** to prompt:
-   ```
-   "Yes that's right, except my name is John not Jon"
-   → is_affirmative=True, corrections={"full_name": "John"}
-   ```
-3. **Post-processing keyword scan** for correction indicators before finalizing `is_affirmative=True`
+**Resolved Issues**:
+- ✅ **Embedded corrections** - "Yes, but my name is [xxx]" now treated as edit, not confirmation
 
 **Recommended Next Steps**:
 1. Implement embedded correction detection (option 1 or 2 recommended)
@@ -122,7 +105,8 @@ None - Router-based rate limiting working.
 - **Dev Guidelines**:
   - Run `make lint` to check code quality before committing
   - Run `make test` to run tests before committing
-  - Both must pass before checking in any changes
+  - **Both lint AND tests must pass before committing** - not just one or the other
+  - Third-party library type stubs may be incomplete; use `# type: ignore` comments sparingly
 
 - **LiteLLM Router Configuration**:
   - `get_litellm_facade(LLMConfig(provider="nvidia"))` - creates singleton

@@ -5,7 +5,7 @@ help:
 	@echo "  install    - Install dependencies"
 	@echo "  dev        - Install dev dependencies"
 	@echo "  test       - Run all tests"
-	@echo "  lint       - Run linter and formatter"
+	@echo "  lint       - Run linter, formatter, and type checker"
 	@echo "  demo       - Run the API demo server"
 	@echo "  adversarial- Run adversarial conversation test"
 	@echo "  clean      - Remove generated files"

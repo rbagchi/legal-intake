@@ -211,7 +211,7 @@ IMPORTANT RULES:
         logger.info(f"[LlamaUser #{call_id}] calling LLM")
 
         router = self._get_router()
-        response = await router.acompletion(
+        response = await router.acompletion(  # ty: ignore[no-matching-overload]
             model="default",
             messages=messages,
             temperature=temperature,

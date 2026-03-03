@@ -17,7 +17,7 @@ from typing import Any, cast
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from tenacity import AsyncRetrying, stop_after_attempt, wait_exponential
 
 from legal_intake.core.config import settings
@@ -168,8 +168,8 @@ class LLMFacade(BaseLLM):
             self._llm = ChatOpenAI(
                 model=self.config.model,  # ty: ignore[unknown-argument]
                 temperature=self.config.temperature,
-                max_tokens=self.config.max_tokens,
-                api_key=api_key,  # ty: ignore[unknown-argument]
+                model_kwargs={"max_tokens": self.config.max_tokens},
+                api_key=SecretStr(api_key) if api_key else None,  # ty: ignore[unknown-argument]
                 base_url=base_url,  # ty: ignore[unknown-argument]
             )
         return self._llm
@@ -335,6 +335,7 @@ class LLMFacade(BaseLLM):
         except Exception as e:
             logger.error(f"[API Call #{call_id}] extract_fields failed: {e}")
             return {}
+        return {}
 
     async def classify_review_response(
         self,
