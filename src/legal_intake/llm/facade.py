@@ -168,7 +168,7 @@ class LLMFacade(BaseLLM):
             self._llm = ChatOpenAI(
                 model=self.config.model,  # ty: ignore[unknown-argument]
                 temperature=self.config.temperature,
-                model_kwargs={"max_tokens": self.config.max_tokens},
+                max_tokens=self.config.max_tokens,
                 api_key=SecretStr(api_key) if api_key else None,  # ty: ignore[unknown-argument]
                 base_url=base_url,  # ty: ignore[unknown-argument]
             )
