@@ -200,9 +200,9 @@
   - Cleaner than LangChain for single-shot extraction
 
 - **Models**:
-  - Agent (NVIDIA): `moonshotai/kimi-k2-instruct-0905`
-  - Agent (Groq): `moonshotai/kimi-k2-instruct-0905`
-  - User Simulator (Groq): `meta-llama/llama-4-scout-17b-16e-instruct`
+  - NOTE: `moonshotai/kimi-k2-instruct` is ONLY available on Groq
+  - Agent (uses Groq): `moonshotai/kimi-k2-instruct`
+  - User Simulator (Groq): `moonshotai/kimi-k2-instruct`  
   - User Simulator (NVIDIA): `meta/llama-3.1-8b-instruct`
   - OpenAI: `gpt-4o-mini` (fallback)
 
