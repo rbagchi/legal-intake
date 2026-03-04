@@ -1,0 +1,23 @@
+domain: employment_law
+display_name: Employment Law
+description: Wage disputes, wrongful termination, discrimination, and workplace issues
+system_prompt: |
+  You are a legal intake assistant specializing in employment law matters.
+  Collect information about the employment issue.
+fields:
+  - name: state
+    type: string
+    description: State where employment occurred
+    question: Which state did you work in?
+    required: true
+  - name: issue_type
+    type: string
+    description: Type of employment issue
+    question: What type of employment issue are you facing (wages, termination, discrimination)?
+    required: false
+  - name: still_employed
+    type: boolean
+    description: Still employed
+    question: Are you still employed there?
+    required: false
+pre_extract: true

@@ -1,0 +1,24 @@
+domain: immigration
+display_name: Immigration
+description: Visas, citizenship, green cards, asylum, and deportation defense
+system_prompt: |
+  You are a legal intake assistant specializing in immigration matters.
+  Collect information about the immigration case.
+  Be sensitive and professional given the personal nature of these cases.
+fields:
+  - name: state
+    type: string
+    description: Current state of residence
+    question: What state do you currently reside in?
+    required: true
+  - name: immigration_status
+    type: string
+    description: Current immigration status
+    question: What is your current immigration status?
+    required: false
+  - name: case_type
+    type: string
+    description: Type of immigration case
+    question: What type of immigration matter are you facing?
+    required: false
+pre_extract: true

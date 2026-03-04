@@ -105,7 +105,7 @@ DEFAULT_PROFILE = UserProfileData()
 
 DEFAULT_USER_MODELS = {
     "nvidia": "moonshotai/kimi-k2-instruct",
-    "groq": "moonshotai/kimi-k2-instruct-0905",
+    "groq": "meta-llama/llama-4-scout-17b-16e-instruct",
 }
 
 
@@ -136,7 +136,10 @@ class LlamaUser:
         self._call_count = 0
         self._router: Router | None = None
 
-        logger.info(f"[LlamaUser] Initialized: provider={provider}, model={self.model}")
+        model_cfg = self._build_model_list()[0]["litellm_params"]
+        logger.info(
+            f"[USER_SIM] Init: provider={provider}, model={self.model}, full={model_cfg['model']}"
+        )
 
     def _build_model_list(self) -> list[dict[str, Any]]:
         rpm = settings.rate_limit_per_minute
@@ -208,9 +211,15 @@ IMPORTANT RULES:
         self._call_count += 1
         call_id = self._call_count
 
-        logger.info(f"[LlamaUser #{call_id}] calling LLM")
-
         router = self._get_router()
+        model_info = router.model_list[0] if router.model_list else {}
+        full_model = model_info.get("litellm_params", {}).get("model", "unknown")
+
+        logger.info(
+            f"[USER_SIM #{call_id}] calling: provider={self.provider}, "
+            f"model={self.model}, full={full_model}"
+        )
+
         response = await router.acompletion(  # ty: ignore[no-matching-overload]
             model="default",
             messages=messages,
@@ -219,7 +228,7 @@ IMPORTANT RULES:
         )
 
         content = response.choices[0].message.content or ""
-        logger.info(f"[LlamaUser #{call_id}] Success: {len(content)} chars")
+        logger.info(f"[USER_SIM #{call_id}] Success: {len(content)} chars")
         return content
 
     async def respond(self, agent_message: str) -> str:

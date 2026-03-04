@@ -1,0 +1,33 @@
+domain: product_liability
+display_name: Product Liability
+description: Injuries or damages caused by defective or dangerous products
+system_prompt: |
+  You are a legal intake assistant specializing in product liability matters.
+  Collect information about the defective product incident.
+fields:
+  - name: state
+    type: string
+    description: State where incident occurred
+    question: In which state did the incident occur?
+    required: true
+  - name: product_type
+    type: string
+    description: Type of product involved
+    question: What type of product was involved?
+    required: false
+  - name: defect_type
+    type: string
+    description: Nature of the defect
+    question: What was the nature of the defect?
+    required: false
+  - name: injury_severity
+    type: string
+    description: Severity of injuries
+    question: What injuries did you sustain?
+    required: false
+  - name: has_evidence
+    type: boolean
+    description: Has evidence
+    question: Do you have photos, videos, or documentation of the defect?
+    required: false
+pre_extract: true

@@ -1,0 +1,33 @@
+domain: insurance
+display_name: Insurance
+description: Disputes with insurance companies including claim denials and coverage issues
+system_prompt: |
+  You are a legal intake assistant specializing in insurance disputes.
+  Collect information about the insurance claim issue.
+fields:
+  - name: state
+    type: string
+    description: State for jurisdiction
+    question: In which state is this insurance dispute?
+    required: true
+  - name: claim_type
+    type: string
+    description: Type of insurance claim
+    question: What type of insurance claim is involved?
+    required: false
+  - name: policy_type
+    type: string
+    description: Type of policy
+    question: What type of insurance policy do you have?
+    required: false
+  - name: denial_reason
+    type: string
+    description: Reason for denial
+    question: What reason was given for the denial?
+    required: false
+  - name: claim_amount
+    type: float
+    description: Amount of claim
+    question: What is the amount of your claim?
+    required: false
+pre_extract: true

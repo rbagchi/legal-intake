@@ -1,0 +1,36 @@
+agent_type: contact
+description: Contact information collection phase
+system_prompt: |
+  You are a friendly intake assistant collecting contact information.
+  Be polite and professional. Ask one question at a time unless the user
+  provides multiple answers. Confirm the information before proceeding.
+  IMPORTANT: Extract exactly these fields: full_name, email, phone, preferred_contact.
+fields:
+  - name: full_name
+    type: string
+    description: Full name
+    question: May I have your full name?
+    required: true
+  - name: email
+    type: string
+    description: Email address
+    question: What is the best email to reach you?
+    required: true
+    extraction_hint: look for @ symbol
+  - name: phone
+    type: string
+    description: Phone number
+    question: What phone number should we use?
+    required: true
+    extraction_hint: 10 digit US phone number
+  - name: preferred_contact
+    type: enum
+    description: Preferred contact method
+    question: Do you prefer email, phone, or text message?
+    required: true
+    enum_values:
+      - email
+      - phone
+      - sms
+confirmation_prompt: "Please review the information above. Would you like to revise anything?"
+revision_prompt: "What would you like to revise?"

@@ -18,6 +18,7 @@ import instructor
 from litellm.router import Router
 from pydantic import BaseModel, Field
 
+from legal_intake.config.agents import get_domain_agent as get_yaml_domain_agent
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
@@ -134,9 +135,10 @@ class LLMFacade(BaseLLM):
         self._router: Router | None = None
         self._client: instructor.Instructor | None = None
 
+        model_cfg = self._build_model_list()[0]["litellm_params"]
         logger.info(
-            f"[LiteLLM] Initialized singleton: provider={self.config.provider}, "
-            f"model={self.config.model}"
+            f"[AGENT_LLM] Init: provider={self.config.provider}, "
+            f"model={self.config.model}, full={model_cfg['model']}"
         )
 
     def _build_model_list(self) -> list[dict[str, Any]]:
@@ -266,7 +268,15 @@ class LLMFacade(BaseLLM):
     ) -> dict[str, Any]:
         self._call_count += 1
         call_id = self._call_count
-        logger.info(f"[LiteLLM #{call_id}] extract_fields for phase={phase}")
+
+        router = self._get_router()
+        model_info = router.model_list[0] if router.model_list else {}
+        full_model = model_info.get("litellm_params", {}).get("model", "unknown")
+
+        logger.info(
+            f"[AGENT #{call_id}] extract_fields: provider={self.config.provider}, "
+            f"model={self.config.model}, full={full_model}, phase={phase}"
+        )
 
         if phase == "contact":
             config = get_phase_config("contact")
@@ -321,12 +331,13 @@ class LLMFacade(BaseLLM):
         user_message: str,
         phase: str,
         current_data: dict[str, Any] | None = None,
+        domain: str | None = None,
     ) -> ReviewConfirmationClassification:
         self._call_count += 1
         call_id = self._call_count
-        logger.info(f"[LiteLLM #{call_id}] classify_review for phase={phase}")
+        logger.info(f"[LiteLLM #{call_id}] classify_review for phase={phase}, domain={domain}")
 
-        valid_fields = self._get_valid_fields_for_phase(phase)
+        valid_fields = self._get_valid_fields_for_phase(phase, domain)
         data_context = json.dumps(current_data or {}, default=str)
         valid_fields_str = ", ".join(valid_fields)
 
@@ -339,17 +350,24 @@ Determine:
 Extract corrections using EXACTLY these field names: {valid_fields_str}
 3. Is the response ambiguous and needs clarification?
 
-IMPORTANT: A response containing correction indicators like "except", "but", "actually", 
-"no wait", "oh", or similar qualifiers should be treated as a CORRECTION, not a confirmation.
-Even if the response starts with "yes" or "correct", embedded corrections take precedence.
+RULES:
+- If the user says YES/CORRECT/RIGHT first and the "but" or "actually" is followed by 
+  a THANK YOU or polite acknowledgment (not a correction), treat as AFFIRMATIVE.
+- Examples of affirmative with polite "but": "That looks good, but thanks!" → is_affirmative=True
+- Examples of affirmative with "actually": "Actually yes, that's correct" → is_affirmative=True
+- Only treat as correction if there's an actual data correction after "but/except/actually".
+- "Actually no" or "No, actually" → is_affirmative=False
+- "Yes, that's right, except..." where "except" introduces a real correction → is_affirmative=False
 
 Examples:
 - "Yes, that's right, except my name is John not Jon" 
   → is_affirmative=False, corrections={{"full_name": "John"}}
 - "Perfect! But the deposit was $1,500 not $3,000" 
   → is_affirmative=False, corrections={{"deposit_amount": "$1,500"}}
-- "Yep, that's right—oh, except I go by Casey, not Cassandra"
-  → is_affirmative=False, corrections={{"full_name": "Casey"}}
+- "That looks good, but thanks!" 
+  → is_affirmative=True
+- "Actually yes, that's correct"
+  → is_affirmative=True
 - "Looks good" (no qualifiers) 
   → is_affirmative=True
 - "Yes, that's correct" (no corrections embedded)
@@ -385,35 +403,42 @@ Examples:
                 needs_clarification=True,
             )
 
-    def _get_valid_fields_for_phase(self, phase: str) -> list[str]:
+    def _get_valid_fields_for_phase(self, phase: str, domain: str | None = None) -> list[str]:
         if phase == "contact":
+            config = get_phase_config("contact")
+            if config:
+                return [f.name for f in config.fields]
             return ["full_name", "email", "phone", "preferred_contact"]
         if phase == "classification":
+            config = get_phase_config("classification")
+            if config:
+                return [f.name for f in config.fields]
             return ["issue_summary", "legal_domain"]
         if phase == "domain":
-            return [
-                "state",
-                "deposit_amount",
-                "move_out_date",
-                "has_written_lease",
-                "has_checklist",
-                "has_photos",
-            ]
+            domain = domain or "landlord_tenant"
+            config = get_domain_config(domain)
+            if config:
+                return [f.name for f in config.fields]
+            fallback = get_yaml_domain_agent(domain)
+            if fallback:
+                return fallback.get_field_names()
+            return ["state"]
         if phase == "review":
-            return [
-                "full_name",
-                "email",
-                "phone",
-                "preferred_contact",
-                "issue_summary",
-                "legal_domain",
-                "state",
-                "deposit_amount",
-                "move_out_date",
-                "has_written_lease",
-                "has_checklist",
-                "has_photos",
-            ]
+            all_fields = []
+            contact_config = get_phase_config("contact")
+            if contact_config:
+                all_fields.extend([f.name for f in contact_config.fields])
+            classification_config = get_phase_config("classification")
+            if classification_config:
+                all_fields.extend([f.name for f in classification_config.fields])
+            domain_config = None
+            if domain:
+                domain_config = get_domain_config(domain)
+            if not domain_config:
+                domain_config = get_yaml_domain_agent(domain or "landlord_tenant")
+            if domain_config:
+                all_fields.extend([f.name for f in domain_config.fields])
+            return all_fields
         return []
 
     @property

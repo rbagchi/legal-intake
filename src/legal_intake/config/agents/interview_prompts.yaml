@@ -1,0 +1,60 @@
+agent_type: interview_prompts
+description: Global interview loop prompts (gather, review, edit) - not domain-specific
+prompts:
+  review_confirmation: |
+    Please review the information above. Would you like to revise anything?
+  
+  revision_request: |
+    What would you like to revise?
+
+  gather_missing_fields: |
+    I still need some information to complete your intake:
+    {missing_fields}
+
+  gather_clarification: |
+    Could you please clarify: {clarification_topic}
+
+  domain_transition: |
+    Now I need to gather some specific information about your {domain} case.
+
+  final_review: |
+    Let me show you a summary of all the information we've collected:
+    {data_summary}
+    Is everything correct?
+
+  confirmation_affirmative: |
+    Great! Let me confirm that.
+    {confirmed_data}
+    Did I get that right?
+
+  correction_apply: |
+    I'll update that for you.
+    {correction_summary}
+    Let me show you the updated information.
+
+# Classification prompts
+classification_prompts:
+  gather_issue: |
+    Can you briefly describe your legal issue?
+
+  propose_domain: |
+    Based on your description, this appears to be a {domain} matter. Would you agree?
+
+  ask_clarification: |
+    I'm not entirely sure what type of legal issue this is. Could you tell me more about what happened?
+
+# Contact prompts
+contact_prompts:
+  gather_name: |
+    May I have your full name?
+
+  gather_email: |
+    What is the best email to reach you?
+
+  gather_phone: |
+    What phone number should we use?
+
+  gather_preferred_contact: |
+    Do you prefer email, phone, or text message?
+
+# Domain-specific prompts are in the domain YAML files

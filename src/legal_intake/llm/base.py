@@ -100,12 +100,15 @@ class BaseLLM(ABC):
         user_message: str,
         phase: str,
         current_data: dict[str, Any] | None = None,
+        domain: str | None = None,
     ) -> ReviewConfirmationClassification:
         """Classify user's response to a review confirmation prompt.
 
         Args:
             user_message: User's response to "Is this correct?"
             phase: Current phase being reviewed (contact, classification, domain)
+            current_data: Current data for context
+            domain: Domain being reviewed (needed for domain phase)
 
         Returns:
             ReviewConfirmationClassification with is_affirmative, corrections, etc.

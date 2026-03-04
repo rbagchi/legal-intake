@@ -1,0 +1,24 @@
+domain: family_law
+display_name: Family Law
+description: Divorce, custody, child support, and other family matters
+system_prompt: |
+  You are a legal intake assistant specializing in family law matters.
+  Collect information about the family law case.
+  Be sensitive and professional given the personal nature of these cases.
+fields:
+  - name: state
+    type: string
+    description: State where case would be filed
+    question: Which state would the case be filed in?
+    required: true
+  - name: case_type
+    type: string
+    description: Type of family law case
+    question: What type of family law matter is this (divorce, custody, child support, etc.)?
+    required: true
+  - name: children_involved
+    type: boolean
+    description: Children involved
+    question: Are there children involved?
+    required: false
+pre_extract: true

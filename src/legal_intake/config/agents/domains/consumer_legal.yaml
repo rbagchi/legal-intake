@@ -1,0 +1,33 @@
+domain: consumer_legal
+display_name: Consumer Legal
+description: Fraud, defective products, contractor disputes, and consumer rights
+system_prompt: |
+  You are a legal intake assistant specializing in consumer legal matters.
+  Collect information about the consumer dispute.
+fields:
+  - name: state
+    type: string
+    description: State where transaction occurred
+    question: Which state did the transaction occur in?
+    required: true
+  - name: vendor_name
+    type: string
+    description: Name of contractor/vendor
+    question: What is the name of the contractor or vendor?
+    required: false
+  - name: service_type
+    type: string
+    description: Type of service or product
+    question: What type of service or product was involved?
+    required: false
+  - name: amount_paid
+    type: float
+    description: Amount paid
+    question: How much have you paid?
+    required: false
+  - name: has_contract
+    type: boolean
+    description: Written contract exists
+    question: Do you have a written contract?
+    required: false
+pre_extract: true

@@ -9,6 +9,7 @@ from typing import Any
 
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
+from legal_intake.schemas.agent_config import get_domain_config
 from legal_intake.schemas.legal_issue import DOMAIN_KEYWORDS, LegalDomain
 from legal_intake.state.conversation import ConversationState
 
@@ -211,6 +212,7 @@ class DumbLLM(BaseLLM):
         user_message: str,
         phase: str,
         current_data: dict[str, Any] | None = None,
+        domain: str | None = None,
     ) -> ReviewConfirmationClassification:
         """Classify user's response to review confirmation using keyword matching."""
         user_lower = user_message.lower().strip()
@@ -229,9 +231,10 @@ class DumbLLM(BaseLLM):
             "confirms",
             "confirmed",
             "good",
+            "sounds good",
         ]
         negative_words = [
-            "no",
+            "no,",
             "wrong",
             "incorrect",
             "change",
@@ -239,8 +242,8 @@ class DumbLLM(BaseLLM):
             "fix",
             "update",
             "actually",
-            "not",
-            "but",
+            "not,",
+            "but,",
         ]
 
         is_affirmative = any(word in user_lower for word in affirmative_words)
@@ -249,15 +252,29 @@ class DumbLLM(BaseLLM):
         if is_affirmative and not is_negative:
             return ReviewConfirmationClassification(is_affirmative=True)
 
+        if is_affirmative and is_negative:
+            first_affirmative = min(
+                (user_lower.find(word) for word in affirmative_words if word in user_lower),
+                default=float("inf"),
+            )
+            first_negative = min(
+                (user_lower.find(word) for word in negative_words if word in user_lower),
+                default=float("inf"),
+            )
+            if first_affirmative < first_negative:
+                return ReviewConfirmationClassification(is_affirmative=True)
+            if user_lower.startswith("actually") and "yes" in user_lower:
+                return ReviewConfirmationClassification(is_affirmative=True)
+
         if is_negative:
-            corrections = self._extract_corrections(user_message, phase)
+            corrections = self._extract_corrections(user_message, phase, domain)
             return ReviewConfirmationClassification(
                 is_affirmative=False,
                 corrections=corrections if corrections else None,
             )
 
         if not is_affirmative and not is_negative:
-            corrections = self._extract_corrections(user_message, phase)
+            corrections = self._extract_corrections(user_message, phase, domain)
             if corrections:
                 return ReviewConfirmationClassification(
                     is_affirmative=False,
@@ -269,7 +286,9 @@ class DumbLLM(BaseLLM):
             needs_clarification=True,
         )
 
-    def _extract_corrections(self, text: str, phase: str) -> dict[str, Any]:
+    def _extract_corrections(
+        self, text: str, phase: str, domain: str | None = None
+    ) -> dict[str, Any]:
         """Extract field corrections from user message."""
         if phase == "contact":
             return self._extract_contact_fields(
@@ -280,7 +299,11 @@ class DumbLLM(BaseLLM):
                 text, ["issue_summary", "legal_domain", "domain_confirmed"]
             )
         if phase == "domain":
-            return self._extract_domain_fields(
-                text, ["state", "deposit_amount", "has_written_lease", "has_photos"]
-            )
+            domain = domain or "landlord_tenant"
+            domain_config = get_domain_config(domain)
+            if domain_config:
+                fields = [f.name for f in domain_config.fields]
+            else:
+                fields = ["state", "deposit_amount"]
+            return self._extract_domain_fields(text, fields)
         return {}

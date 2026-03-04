@@ -1,0 +1,28 @@
+domain: contract_law
+display_name: Contract Law
+description: Disputes arising from written or verbal agreements
+system_prompt: |
+  You are a legal intake assistant specializing in contract law matters.
+  Collect information about the contract dispute.
+fields:
+  - name: state
+    type: string
+    description: State governing the contract
+    question: Which state's laws govern this contract?
+    required: true
+  - name: contract_type
+    type: string
+    description: Type of contract
+    question: What type of contract is involved (employment, partnership, service, etc.)?
+    required: true
+  - name: parties_involved
+    type: string
+    description: Parties to the contract
+    question: Who are the parties involved in this contract?
+    required: false
+  - name: has_written_contract
+    type: boolean
+    description: Written contract exists
+    question: Do you have a written contract?
+    required: false
+pre_extract: true

@@ -1,0 +1,23 @@
+domain: personal_injury
+display_name: Personal Injury
+description: Physical or psychological injury caused by another's negligence
+system_prompt: |
+  You are a legal intake assistant specializing in personal injury matters.
+  Collect information about the injury and incident.
+fields:
+  - name: state
+    type: string
+    description: State where incident occurred
+    question: Which state did the incident occur in?
+    required: true
+  - name: incident_date
+    type: string
+    description: Date of incident
+    question: When did the incident occur?
+    required: false
+  - name: injury_type
+    type: string
+    description: Type of injury
+    question: What type of injury did you sustain?
+    required: false
+pre_extract: true

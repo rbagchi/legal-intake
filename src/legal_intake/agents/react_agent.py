@@ -35,7 +35,7 @@ from legal_intake.state.conversation import (
 )
 
 
-def format_data_summary(data: dict, phase: str) -> str:
+def format_data_summary(data: dict, phase: str, domain: str | None = None) -> str:
     """Format data for review display."""
     if phase == "contact":
         return (
@@ -45,23 +45,26 @@ def format_data_summary(data: dict, phase: str) -> str:
             f"Preferred Contact: {data.get('preferred_contact', 'N/A')}"
         )
     elif phase == "classification":
-        domain = data.get("legal_domain", "N/A")
+        domain = domain or data.get("legal_domain", "N/A")
         domain_desc = get_domain_description(domain)
         domain_display = domain_desc.display_name if domain_desc else domain
         return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
     elif phase == "domain":
-        written_lease = data.get("has_written_lease")
-        photos = data.get("has_photos")
-        written_lease_str = (
-            "Yes" if written_lease is True else "No" if written_lease is False else "Not specified"
-        )
-        photos_str = "Yes" if photos is True else "No" if photos is False else "Not specified"
-        return (
-            f"State: {data.get('state', 'N/A')}\n"
-            f"Deposit Amount: {data.get('deposit_amount', 'N/A')}\n"
-            f"Written Lease: {written_lease_str}\n"
-            f"Photos Available: {photos_str}"
-        )
+        domain = domain or "landlord_tenant"
+        domain_config = get_domain_config(domain)
+        if domain_config:
+            lines = []
+            for field in domain_config.fields:
+                value = data.get(field.name)
+                if isinstance(value, bool):
+                    display_value = "Yes" if value else "No"
+                elif value is None:
+                    display_value = "Not specified"
+                else:
+                    display_value = str(value)
+                lines.append(f"{field.description}: {display_value}")
+            return "\n".join(lines)
+        return json.dumps(data, indent=2)
     return json.dumps(data, indent=2)
 
 
@@ -199,7 +202,13 @@ class ReActInterviewAgent(BaseAgent):
     ) -> tuple[ConversationState, AgentResponse]:
         """Generate a review/confirmation response for the current phase."""
         data = state.get(DATA_KEYS.get(phase, ""), {})
-        summary = format_data_summary(data, phase.value)
+
+        if phase == AgentPhase.DOMAIN:
+            issue_data = state.get("issue_data", {})
+            domain = issue_data.get("legal_domain", "landlord_tenant")
+            summary = format_data_summary(data, phase.value, domain)
+        else:
+            summary = format_data_summary(data, phase.value)
 
         if phase == AgentPhase.REVIEW:
             # Final review - show all collected data
@@ -214,7 +223,7 @@ class ReActInterviewAgent(BaseAgent):
                 "Here's a summary of all the information I've collected:\n\n"
                 f"CONTACT INFORMATION:\n{format_data_summary(contact_data, 'contact')}\n\n"
                 f"ISSUE DETAILS:\n{format_data_summary(issue_data, 'classification')}\n\n"
-                f"CASE DETAILS:\n{format_data_summary(domain_data, 'domain')}\n\n"
+                f"CASE DETAILS:\n{format_data_summary(domain_data, 'domain', domain)}\n\n"
                 "Is everything correct, or would you like to make any changes?"
             )
         else:
@@ -278,7 +287,7 @@ class ReActInterviewAgent(BaseAgent):
 
         for field_name, value in extracted.items():
             if value is not None:
-                result = extract_and_store(state, field_name, value)
+                result = extract_and_store(state, field_name, value, domain)
                 if result["success"]:
                     state = result["new_state"]
                     self._add_reasoning(
@@ -310,10 +319,13 @@ class ReActInterviewAgent(BaseAgent):
         data_key = DATA_KEYS.get(phase, "")
         current_data = state.get(data_key, {})
 
+        domain = state.get("legal_domain")
+
         classification = await self.llm.classify_review_response(
             user_message=user_message,
             phase=phase.value,
             current_data=current_data,
+            domain=domain,
         )
 
         self._add_reasoning(

@@ -1,0 +1,39 @@
+domain: landlord_tenant
+display_name: Landlord/Tenant
+description: Landlord/tenant matters including security deposits, evictions, and lease disputes
+system_prompt: |
+  You are a legal intake assistant specializing in landlord/tenant matters.
+  Collect information about the security deposit dispute.
+  Extract any relevant details already mentioned and ask for missing information.
+fields:
+  - name: state
+    type: string
+    description: State where property is located
+    question: Which state is the property located in?
+    required: true
+  - name: deposit_amount
+    type: float
+    description: Security deposit amount
+    question: What was the amount of your security deposit?
+    required: true
+  - name: move_out_date
+    type: string
+    description: Move-out date
+    question: How long has it been since you moved out?
+    required: false
+  - name: has_written_lease
+    type: boolean
+    description: Written lease exists
+    question: Do you have a written lease agreement?
+    required: false
+  - name: has_checklist
+    type: boolean
+    description: Move-in checklist exists
+    question: Did you receive a move-in checklist when you signed the lease?
+    required: false
+  - name: has_photos
+    type: boolean
+    description: Photos of unit condition
+    question: Do you have photos documenting the unit condition?
+    required: false
+pre_extract: true
