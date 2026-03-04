@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from legal_intake.llm.base import LLMConfig, LLMResponse
-from legal_intake.llm.litellm_facade import LiteLLMFacade
+from legal_intake.llm.facade import LLMFacade
 from legal_intake.state.conversation import create_initial_state
 
 
@@ -14,17 +14,17 @@ class TestLLMFacadeInit:
 
     def setup_method(self):
         """Reset singleton before each test."""
-        LiteLLMFacade.reset()
+        LLMFacade.reset()
 
     def test_default_init(self):
         """Test default initialization."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         assert facade.config is not None
 
     def test_custom_config(self):
         """Test custom configuration."""
         config = LLMConfig(provider="groq", model="llama-3")
-        facade = LiteLLMFacade(config=config)
+        facade = LLMFacade(config=config)
         assert facade.config.provider == "groq"
         assert facade.config.model == "llama-3"
 
@@ -35,7 +35,7 @@ class TestLLMFacadeGenerate:
     @pytest.mark.asyncio
     async def test_generate_returns_response(self):
         """Test generate returns LLMResponse."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         # Mock the router to avoid real API calls
         with patch.object(facade, "_get_router") as mock_get_router:
             mock_router = MagicMock()
@@ -54,7 +54,7 @@ class TestLLMFacadeGenerate:
     @pytest.mark.asyncio
     async def test_generate_with_state(self):
         """Test generate includes state context."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         with patch.object(facade, "_get_router") as mock_get_router:
             mock_router = MagicMock()
             mock_router.acompletion = AsyncMock(
@@ -78,7 +78,7 @@ class TestLLMFacadeClassifyDomain:
     @pytest.mark.asyncio
     async def test_classify_domain(self):
         """Test domain classification."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         with patch.object(facade, "generate") as mock_gen:
             mock_gen.return_value = LLMResponse(content="landlord_tenant")
             result = await facade.classify_domain("My landlord won't return deposit", "domains...")
@@ -87,7 +87,7 @@ class TestLLMFacadeClassifyDomain:
     @pytest.mark.asyncio
     async def test_classify_domain_strips_whitespace(self):
         """Test domain classification strips whitespace."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         with patch.object(facade, "generate") as mock_gen:
             mock_gen.return_value = LLMResponse(content=" employment_law \n")
             result = await facade.classify_domain("wages issue", "domains...")
@@ -100,7 +100,7 @@ class TestLLMFacadeExtractFields:
     @pytest.mark.asyncio
     async def test_extract_fields_mocked(self):
         """Test field extraction with mocked LLM."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         with patch.object(facade, "extract_fields") as mock_extract:
             mock_extract.return_value = {"email": "test@example.com"}
             result = await facade.extract_fields(
@@ -114,14 +114,14 @@ class TestLLMFacadeHelpers:
 
     def test_extract_context_empty_state(self):
         """Test context extraction with empty state."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         state = create_initial_state("test")
         context = facade._extract_context(state)
         assert "Current phase:" in context
 
     def test_extract_context_with_data(self):
         """Test context extraction with data."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         state = create_initial_state("test")
         state["contact_data"] = {"full_name": "John"}
         context = facade._extract_context(state)
@@ -133,7 +133,7 @@ class TestLLMFacadeClose:
 
     def test_close_cleans_up(self):
         """Test close cleans up resources."""
-        facade = LiteLLMFacade()
+        facade = LLMFacade()
         facade.close()
-        # LiteLLMFacade.close() sets _router to None
+        # LLMFacade.close() sets _router to None
         assert facade._router is None

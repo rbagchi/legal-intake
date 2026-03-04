@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from legal_intake.llm.litellm_facade import get_litellm_facade
+from legal_intake.llm.facade import get_litellm_facade
 from legal_intake.llm.base import BaseLLM, LLMConfig
 
 logging.basicConfig(

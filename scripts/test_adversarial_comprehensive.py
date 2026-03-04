@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.litellm_facade import get_litellm_facade  # noqa: E402
+from legal_intake.llm.facade import get_litellm_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,

@@ -9,7 +9,7 @@ import warnings
 
 import pytest
 
-from legal_intake.llm.litellm_facade import get_litellm_facade
+from legal_intake.llm import get_facade
 
 # Suppress LiteLLM async logging warnings
 warnings.filterwarnings("ignore", message="coroutine.*was never awaited", category=RuntimeWarning)
@@ -25,7 +25,7 @@ class TestLiteLLMIntegration:
     @pytest.mark.asyncio
     async def test_extract_fields_real(self):
         """Test field extraction with real LLM."""
-        facade = get_litellm_facade()
+        facade = get_facade()
         result = await facade.extract_fields(
             "My email is test@example.com and phone is 555-1234",
             ["email", "phone"],
@@ -43,7 +43,7 @@ class TestLiteLLMIntegration:
     @pytest.mark.asyncio
     async def test_classify_domain_real(self):
         """Test domain classification with real LLM."""
-        facade = get_litellm_facade()
+        facade = get_facade()
         domain_descriptions = "landlord_tenant, family_law, employment_law"
         result = await facade.classify_domain(
             "My landlord won't return my security deposit", domain_descriptions
@@ -57,7 +57,7 @@ class TestLiteLLMIntegration:
     @pytest.mark.asyncio
     async def test_generate_real(self):
         """Test text generation with real LLM."""
-        facade = get_litellm_facade()
+        facade = get_facade()
         response = await facade.generate("Say hello")
         assert isinstance(response.content, str)
         assert len(response.content) > 0

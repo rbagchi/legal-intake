@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.litellm_facade import get_litellm_facade  # noqa: E402
+from legal_intake.llm.facade import get_litellm_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -35,7 +35,9 @@ from legal_intake.state.conversation import (  # noqa: E402
 )
 
 
-async def test_domain_phase(provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"):
+async def test_domain_phase(
+    provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"
+):
     """Test domain phase with pre-filled contact and classification data."""
 
     if provider == "groq" and not os.getenv("GROQ_API_KEY"):
@@ -143,7 +145,7 @@ async def test_domain_phase(provider: str = "nvidia", model: str = "moonshotai/k
 
 async def main():
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Test domain phase specifically")
     parser.add_argument(
         "--provider",
@@ -157,7 +159,7 @@ async def main():
         help="Model to use (default: moonshotai/kimi-k2-instruct-0905)",
     )
     args = parser.parse_args()
-    
+
     await test_domain_phase(args.provider, args.model)
 
 

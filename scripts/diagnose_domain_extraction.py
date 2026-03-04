@@ -21,7 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-from legal_intake.llm.litellm_facade import get_litellm_facade, DomainExtraction
+from legal_intake.llm.facade import get_litellm_facade
 from legal_intake.llm.base import LLMConfig
 
 DOMAIN_INPUTS = [
@@ -58,7 +58,9 @@ DOMAIN_INPUTS = [
 ]
 
 
-async def test_raw_extraction(provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"):
+async def test_raw_extraction(
+    provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"
+):
     """Test raw LLM structured output for domain extraction."""
     from langchain_core.prompts import ChatPromptTemplate
     from langchain_openai import ChatOpenAI
@@ -111,7 +113,9 @@ async def test_raw_extraction(provider: str = "nvidia", model: str = "moonshotai
     facade.close()
 
 
-async def test_facade_extraction(provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"):
+async def test_facade_extraction(
+    provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"
+):
     """Test extraction through the LiteLLM facade."""
     print("\n" + "=" * 70)
     print("FACADE EXTRACTION TEST")
@@ -150,7 +154,9 @@ async def test_facade_extraction(provider: str = "nvidia", model: str = "moonsho
     facade.close()
 
 
-async def test_with_user_simulator(provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"):
+async def test_with_user_simulator(
+    provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"
+):
     """Test with the actual user simulator flow."""
     print("\n" + "=" * 70)
     print("USER SIMULATOR FLOW TEST")
@@ -227,7 +233,7 @@ async def test_with_user_simulator(provider: str = "nvidia", model: str = "moons
 
 async def main():
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Diagnose domain extraction issues")
     parser.add_argument(
         "--provider",
@@ -241,7 +247,7 @@ async def main():
         help="Model to use (default: moonshotai/kimi-k2-instruct-0905)",
     )
     args = parser.parse_args()
-    
+
     if args.provider == "groq" and not os.getenv("GROQ_API_KEY"):
         logger.error("Set GROQ_API_KEY environment variable")
         return
