@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.facade import LLMFacade  # noqa: E402
+from legal_intake.llm.litellm_facade import get_litellm_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -35,18 +35,21 @@ from legal_intake.state.conversation import (  # noqa: E402
 )
 
 
-async def test_domain_phase():
+async def test_domain_phase(provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"):
     """Test domain phase with pre-filled contact and classification data."""
 
-    if not os.getenv("GROQ_API_KEY"):
+    if provider == "groq" and not os.getenv("GROQ_API_KEY"):
         logger.error("Set GROQ_API_KEY environment variable")
+        return
+    if provider == "nvidia" and not os.getenv("NVIDIA_API_KEY"):
+        logger.error("Set NVIDIA_API_KEY environment variable")
         return
 
     session_id = f"domain_test_{uuid.uuid4().hex[:8]}"
     logger.info(f"Starting domain phase test - session: {session_id}")
 
-    llm_config = LLMConfig(provider="groq", model="moonshotai/kimi-k2-instruct-0905")
-    llm = LLMFacade(config=llm_config)
+    llm_config = LLMConfig(provider=provider, model=model)
+    llm = get_litellm_facade(config=llm_config)
     pipeline = IntakePipeline(llm=llm)
 
     user = LlamaUser(
@@ -66,7 +69,7 @@ async def test_domain_phase():
                 "has_photos": "yes",
             },
         ),
-        model="moonshotai/kimi-k2-instruct-0905",
+        model=model,
     )
 
     # Create state with contact and classification already complete
@@ -138,5 +141,25 @@ async def test_domain_phase():
         llm.close()
 
 
+async def main():
+    import argparse
+    
+    parser = argparse.ArgumentParser(description="Test domain phase specifically")
+    parser.add_argument(
+        "--provider",
+        choices=["groq", "nvidia"],
+        default=os.getenv("LLM_PROVIDER", "nvidia"),
+        help="LLM provider to use (default: from LLM_PROVIDER env var or nvidia)",
+    )
+    parser.add_argument(
+        "--model",
+        default="moonshotai/kimi-k2-instruct-0905",
+        help="Model to use (default: moonshotai/kimi-k2-instruct-0905)",
+    )
+    args = parser.parse_args()
+    
+    await test_domain_phase(args.provider, args.model)
+
+
 if __name__ == "__main__":
-    asyncio.run(test_domain_phase())
+    asyncio.run(main())

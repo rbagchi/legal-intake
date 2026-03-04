@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.facade import LLMFacade  # noqa: E402
+from legal_intake.llm.litellm_facade import get_litellm_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -41,6 +41,7 @@ from legal_intake.simulator.llama_user import (  # noqa: E402
 )
 from legal_intake.state.conversation import (  # noqa: E402
     AgentPhase,
+    ConversationState,
     calculate_completion_percent,
     create_initial_state,
 )
@@ -80,7 +81,7 @@ class ConversationMetrics:
 
 def calculate_metrics_from_transcript(
     transcript: list[dict],
-    final_state: dict,
+    final_state: "ConversationState",
     personality: PersonalityType,
     session_id: str,
     duration: float,
@@ -125,11 +126,13 @@ def calculate_metrics_from_transcript(
 async def analyze_conversation_quality(
     metrics: ConversationMetrics,
     personality: PersonalityType,
+    provider: str,
+    model: str,
 ) -> ConversationMetrics:
     """Analyze conversation quality using LLM-based evaluation."""
 
-    llm_config = LLMConfig(provider="groq", model="moonshotai/kimi-k2-instruct-0905")
-    llm = LLMFacade(config=llm_config)
+    llm_config = LLMConfig(provider=provider, model=model)
+    llm = get_litellm_facade(config=llm_config)
 
     transcript_text = "\n\n".join(
         f"{m['role'].upper()}: {m['content']}" for m in metrics.transcript
@@ -207,20 +210,33 @@ async def run_single_conversation(
     personality: PersonalityType,
     profile: UserProfileData,
     max_turns: int = 30,
+    provider: str = "nvidia",
+    model: str = "moonshotai/kimi-k2-instruct-0905",
 ) -> ConversationMetrics:
     """Run a single conversation test with metrics collection."""
 
     session_id = f"test_{uuid.uuid4().hex[:8]}"
     logger.info(f"Starting {personality.value} test - session: {session_id}")
 
-    llm_config = LLMConfig(provider="groq", model="moonshotai/kimi-k2-instruct-0905")
-    llm = LLMFacade(config=llm_config)
+    llm_config = LLMConfig(provider=provider, model=model)
+    llm = get_litellm_facade(config=llm_config)
     pipeline = IntakePipeline(llm=llm)
+
+    # Agent uses Kimi, user uses Llama model
+    agent_model = "moonshotai/kimi-k2-instruct-0905"
+    user_model = (
+        "meta-llama/llama-4-scout-17b-16e-instruct"
+        if provider == "groq"
+        else "meta/llama-3.1-8b-instruct"
+    )
+
+    logger.info(f"Agent using {agent_model}, User using {user_model}")
 
     user = LlamaUser(
         personality=personality,
         profile=profile,
-        model="moonshotai/kimi-k2-instruct-0905",
+        provider=provider,
+        model=user_model,
     )
 
     state = create_initial_state(session_id)
@@ -241,7 +257,7 @@ async def run_single_conversation(
             completion = calculate_completion_percent(state)
             phase = state.get("phase")
             logger.info(
-                f"[{session_id}] Turn {turn}: phase={phase.value}, completion={completion:.0f}%"
+                f"[{session_id}] Turn {turn}: phase={phase.value if phase else None}, completion={completion:.0f}%"
             )
 
             if state.get("phase") == AgentPhase.COMPLETE:
@@ -263,7 +279,7 @@ async def run_single_conversation(
             duration=duration,
         )
 
-        metrics = await analyze_conversation_quality(metrics, personality)
+        metrics = await analyze_conversation_quality(metrics, personality, provider, model)
 
         return metrics
 
@@ -433,10 +449,24 @@ async def main():
         default=30,
         help="Maximum turns per conversation (default: 30)",
     )
+    parser.add_argument(
+        "--provider",
+        choices=["groq", "nvidia"],
+        default=os.getenv("LLM_PROVIDER", "nvidia"),
+        help="LLM provider to use (default: from LLM_PROVIDER env var or nvidia)",
+    )
+    parser.add_argument(
+        "--model",
+        required=True,
+        help="Model to use (e.g., 'meta/llama-3.3-70b-instruct' for NVIDIA, 'moonshotai/kimi-k2-instruct-0905' for Groq)",
+    )
     args = parser.parse_args()
 
-    if not os.getenv("GROQ_API_KEY"):
+    if args.provider == "groq" and not os.getenv("GROQ_API_KEY"):
         logger.error("Set GROQ_API_KEY environment variable")
+        return
+    if args.provider == "nvidia" and not os.getenv("NVIDIA_API_KEY"):
+        logger.error("Set NVIDIA_API_KEY environment variable")
         return
 
     output_dir = Path("llm/test_results")
@@ -478,7 +508,23 @@ async def main():
     logger.info("=" * 60)
     logger.info("COMPREHENSIVE ADVERSARIAL TEST STARTING")
     logger.info(f"Testing {len(personalities_to_test)} personality types")
+    logger.info(f"Agent Provider: {args.provider}")
+    logger.info(f"Agent Model: {args.model}")
     logger.info("=" * 60)
+
+    # Validate provider/model configuration
+    if args.provider == "groq" and not os.getenv("GROQ_API_KEY"):
+        logger.error("GROQ_API_KEY environment variable required for Groq provider")
+        sys.exit(1)
+    if args.provider == "nvidia" and not os.getenv("NVIDIA_API_KEY"):
+        logger.error("NVIDIA_API_KEY environment variable required for NVIDIA provider")
+        sys.exit(1)
+
+    # Log expected configuration
+    logger.info(f"Expected agent calls: {args.provider}/{args.model}")
+    logger.info(
+        f"Expected user calls: {args.provider}/{'Llama' if args.provider == 'groq' else 'meta/llama-3.1-8b-instruct'}"
+    )
 
     all_metrics = []
 
@@ -490,6 +536,8 @@ async def main():
                 personality=personality,
                 profile=profile,
                 max_turns=max_turns,
+                provider=args.provider,
+                model=args.model,
             )
             all_metrics.append(metrics)
 
