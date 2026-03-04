@@ -69,9 +69,9 @@ def get_llm():
     if settings.llm_provider == "dumb":
         return DumbLLM()
 
-    from legal_intake.llm.facade import LLMFacade
+    from legal_intake.llm.litellm_facade import get_litellm_facade
 
-    return LLMFacade()
+    return get_litellm_facade()
 
 
 @router.post("/session/start", response_model=StartSessionResponse)

@@ -1,6 +1,11 @@
-"""Pytest configuration for legal intake tests."""
+"""Pytest configuration for integration tests."""
 
-import os
+import warnings
 
-# Force DumbLLM for all tests to avoid real API calls
-os.environ["LLM_PROVIDER"] = "dumb"
+
+def pytest_configure(config):
+    """Configure pytest to suppress specific warnings."""
+    # Suppress LiteLLM async logging warnings
+    warnings.filterwarnings(
+        "ignore", message="coroutine.*was never awaited", category=RuntimeWarning
+    )
