@@ -80,6 +80,7 @@ class BaseLLM(ABC):
         text: str,
         fields: list[str],
         phase: str,
+        domain: str | None = None,
     ) -> dict[str, Any]:
         """Extract structured fields from free text.
 

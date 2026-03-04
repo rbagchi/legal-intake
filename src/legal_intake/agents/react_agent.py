@@ -260,8 +260,15 @@ class ReActInterviewAgent(BaseAgent):
         if not missing:
             return state
 
+        domain = None
+        if phase_str == "domain":
+            issue_data = state.get("issue_data", {})
+            domain = issue_data.get("legal_domain")
+
         fields_to_extract = missing.copy()
-        extracted = await self.llm.extract_fields(user_message, fields_to_extract, phase_str)
+        extracted = await self.llm.extract_fields(
+            user_message, fields_to_extract, phase_str, domain
+        )
 
         self._add_reasoning(
             thought=f"Extracting fields {fields_to_extract} from user message",

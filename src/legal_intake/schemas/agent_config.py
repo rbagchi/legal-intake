@@ -10,7 +10,17 @@ Domain classification is delegated to LLM, not string matching.
 DumbLLM uses simple matching for tests only.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
+
+FIELD_TYPE_MAP: dict[str, type] = {
+    "str": str,
+    "string": str,
+    "bool": bool,
+    "boolean": bool,
+    "int": int,
+    "integer": int,
+    "float": float,
+}
 
 
 class DomainDescription(BaseModel):
@@ -51,6 +61,15 @@ class PhaseConfig(BaseModel):
         description="Prompt when user wants to revise",
     )
 
+    def build_schema(self) -> type[BaseModel]:
+        """Build a Pydantic model from field definitions."""
+        field_defs: dict = {}
+        for f in self.fields:
+            field_type = FIELD_TYPE_MAP.get(f.type, str)
+            field_defs[f.name] = (field_type | None, Field(default=None, description=f.description))
+        model_name = f"{self.name.capitalize()}Extraction"
+        return create_model(model_name, __config__={"extra": "forbid"}, **field_defs)
+
 
 class DomainPhaseConfig(BaseModel):
     """Configuration for domain-specific phase."""
@@ -62,6 +81,15 @@ class DomainPhaseConfig(BaseModel):
         default=True, description="Whether to extract from prior conversation"
     )
 
+    def build_schema(self) -> type[BaseModel]:
+        """Build a Pydantic model from field definitions."""
+        field_defs: dict = {}
+        for f in self.fields:
+            field_type = FIELD_TYPE_MAP.get(f.type, str)
+            field_defs[f.name] = (field_type | None, Field(default=None, description=f.description))
+        model_name = f"{self.domain.replace('_', ' ').title().replace(' ', '')}Extraction"
+        return create_model(model_name, __config__={"extra": "forbid"}, **field_defs)
+
 
 LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
     "contact": PhaseConfig(
@@ -69,7 +97,8 @@ LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
         system_prompt=(
             "You are a friendly intake assistant collecting contact information. "
             "Be polite and professional. Ask one question at a time unless the user "
-            "provides multiple answers. Confirm the information before proceeding."
+            "provides multiple answers. Confirm the information before proceeding. "
+            "IMPORTANT: Extract exactly these fields: full_name, email, phone, preferred_contact."
         ),
         fields=[
             FieldConfig(
@@ -110,7 +139,11 @@ LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
             "You are a legal intake assistant classifying the client's issue. "
             "Listen to their description and identify the legal domain. "
             "Propose a classification and ask for confirmation. "
-            "If the user disagrees, ask clarifying questions to reclassify."
+            "If the user disagrees, ask clarifying questions to reclassify. "
+            "IMPORTANT: Extract exactly these fields: issue_summary (1-2 sentence summary) "
+            "and legal_domain (MUST be one of: landlord_tenant, family_law, personal_injury, "
+            "employment_law, contract_law, consumer_legal, immigration, criminal_defense, "
+            "product_liability, insurance). For landlord/tenant issues, use 'landlord_tenant'."
         ),
         fields=[
             FieldConfig(

@@ -116,7 +116,9 @@ class DumbLLM(BaseLLM):
         result = _extract_domain_from_text(issue_summary)
         return result or LegalDomain.LANDLORD_TENANT.value
 
-    async def extract_fields(self, text: str, fields: list[str], phase: str) -> dict[str, Any]:
+    async def extract_fields(
+        self, text: str, fields: list[str], phase: str, domain: str | None = None
+    ) -> dict[str, Any]:
         if phase == "contact":
             return self._extract_contact_fields(text, fields)
         if phase == "classification":

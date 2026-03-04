@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
+from legal_intake.schemas.agent_config import get_domain_config, get_phase_config
 from legal_intake.state.conversation import ConversationState
 
 logger = logging.getLogger(__name__)
@@ -261,25 +262,31 @@ class LLMFacade(BaseLLM):
         text: str,
         fields: list[str],
         phase: str,
+        domain: str | None = None,
     ) -> dict[str, Any]:
         self._call_count += 1
         call_id = self._call_count
         logger.info(f"[LiteLLM #{call_id}] extract_fields for phase={phase}")
 
         if phase == "contact":
-            schema = ContactExtraction
-            system_msg = "Extract contact information from the user message."
+            config = get_phase_config("contact")
+            schema = config.build_schema()  # type: ignore[union-attr]
+            system_msg = config.system_prompt  # type: ignore[union-attr]
         elif phase == "classification":
-            schema = IssueExtraction
-            domains_str = ", ".join(VALID_DOMAINS)
-            system_msg = (
-                f"Analyze the user's legal issue. "
-                f"1. Create a concise 1-2 sentence summary. "
-                f"2. Classify the domain as one of: {domains_str}. "
-                f"For landlord/tenant issues, use 'landlord_tenant'."
-            )
+            config = get_phase_config("classification")
+            schema = config.build_schema()  # type: ignore[union-attr]
+            system_msg = config.system_prompt  # type: ignore[union-attr]
+        elif phase == "domain":
+            domain_key = domain or "landlord_tenant"
+            config = get_domain_config(domain_key)
+            if config:
+                schema = config.build_schema()
+                system_msg = config.system_prompt
+            else:
+                schema = ContactExtraction
+                system_msg = "Extract domain-specific information about the user's legal situation."
         else:
-            schema = DomainExtraction
+            schema = ContactExtraction
             system_msg = "Extract domain-specific information about the user's legal situation."
 
         try:
