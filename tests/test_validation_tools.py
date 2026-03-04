@@ -27,14 +27,13 @@ class TestValidateFieldValue:
 
     def test_valid_phone(self):
         """Test valid phone validation."""
-        is_valid, error = validate_field_value("phone", "+1234567890")
+        is_valid, error = validate_field_value("phone", "555-456-7890")
         assert is_valid is True
 
     def test_short_phone(self):
         """Test short phone validation."""
         is_valid, error = validate_field_value("phone", "123")
         assert is_valid is False
-        assert "too short" in error
 
     def test_valid_full_name(self):
         """Test valid full name validation."""

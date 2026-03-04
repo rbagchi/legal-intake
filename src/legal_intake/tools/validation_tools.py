@@ -8,8 +8,10 @@ Tools that validate extracted data against schemas:
 """
 
 import logging
-import re
 from typing import Any
+
+import phonenumbers
+import us
 
 from legal_intake.schemas.contact import ContactInfo
 from legal_intake.schemas.domain_data import (
@@ -19,60 +21,8 @@ from legal_intake.schemas.legal_issue import LegalDomain, LegalIssue
 
 logger = logging.getLogger(__name__)
 
-EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
-PHONE_PATTERN = re.compile(r"^\+?[1-9]\d{1,14}$")
-US_STATES = {
-    "alabama",
-    "alaska",
-    "arizona",
-    "arkansas",
-    "california",
-    "colorado",
-    "connecticut",
-    "delaware",
-    "florida",
-    "georgia",
-    "hawaii",
-    "idaho",
-    "illinois",
-    "indiana",
-    "iowa",
-    "kansas",
-    "kentucky",
-    "louisiana",
-    "maine",
-    "maryland",
-    "massachusetts",
-    "michigan",
-    "minnesota",
-    "mississippi",
-    "missouri",
-    "montana",
-    "nebraska",
-    "nevada",
-    "new hampshire",
-    "new jersey",
-    "new mexico",
-    "new york",
-    "north carolina",
-    "north dakota",
-    "ohio",
-    "oklahoma",
-    "oregon",
-    "pennsylvania",
-    "rhode island",
-    "south carolina",
-    "south dakota",
-    "tennessee",
-    "texas",
-    "utah",
-    "vermont",
-    "virginia",
-    "washington",
-    "west virginia",
-    "wisconsin",
-    "wyoming",
-}
+
+US_STATES = {state.name.lower() for state in us.states.STATES}
 
 BOOLEAN_FIELDS = {
     "domain_confirmed",
@@ -83,22 +33,29 @@ BOOLEAN_FIELDS = {
 
 
 def _validate_email(value: Any) -> tuple[bool, str]:
-    """Validate email field."""
+    """Validate email field - basic format check."""
     if not isinstance(value, str):
         return False, "Email must be a string"
-    if not EMAIL_PATTERN.match(value):
-        return False, f"Invalid email format: {value}"
-    return True, ""
+    import re
+
+    email_pattern = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+    if email_pattern.match(value):
+        return True, ""
+    return False, f"Invalid email format: {value}"
 
 
 def _validate_phone(value: Any) -> tuple[bool, str]:
-    """Validate phone field."""
+    """Validate phone field - format check only, not validity."""
     if not isinstance(value, str):
         return False, "Phone must be a string"
-    digits = re.sub(r"[^\d]", "", value)
-    if len(digits) < 10:
-        return False, f"Phone number too short: {value}"
-    return True, ""
+    try:
+        parsed = phonenumbers.parse(value, "US")
+        national_len = len(str(parsed.national_number))
+        if national_len < 7:
+            return False, "Phone number too short"
+        return True, ""
+    except phonenumbers.NumberParseException:
+        return False, "Invalid phone number format"
 
 
 def _validate_full_name(value: Any) -> tuple[bool, str]:
@@ -132,9 +89,16 @@ def _validate_state(value: Any) -> tuple[bool, str]:
     """Validate state field."""
     if not isinstance(value, str):
         return False, "State must be a string"
-    if value.lower() not in US_STATES:
+
+    # Try to parse with us library
+    try:
+        state = us.states.lookup(value)
+        if state:
+            return True, ""
+        else:
+            return False, f"Invalid US state: {value}"
+    except Exception:
         return False, f"Invalid US state: {value}"
-    return True, ""
 
 
 def _validate_deposit_amount(value: Any) -> tuple[bool, str]:
@@ -339,15 +303,16 @@ def _sanitize_string_field(value: Any) -> Any:
 
 
 def _sanitize_phone(value: Any) -> str:
-    """Sanitize phone number."""
-    digits = re.sub(r"[^\d+]", "", str(value))
-    if not digits.startswith("+"):
-        digits = "+1" + digits if len(digits) == 10 else "+" + digits
-    return digits
+    """Sanitize phone number for storage (convert to E.164 format)."""
+    try:
+        parsed = phonenumbers.parse(str(value), "US")
+        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+    except phonenumbers.NumberParseException:
+        return str(value)
 
 
 def _sanitize_state(value: Any) -> str:
-    """Sanitize state field."""
+    """Sanitize state field (title case)."""
     return str(value).strip().title()
 
 

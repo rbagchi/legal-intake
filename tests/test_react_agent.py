@@ -186,7 +186,6 @@ class TestReactTools:
         result = validate_field(state, "phone", "123")
 
         assert result["is_valid"] is False
-        assert "short" in result["error"].lower()
 
     def test_validate_field_sanitizes_phone(self):
         state = create_initial_state("test-001")

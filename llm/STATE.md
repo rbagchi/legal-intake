@@ -1,6 +1,38 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 16 Complete - Router-based Rate Limiting
+## Status: Milestone 18 - Complete Conversation Testing
+
+---
+
+## Completed
+
+### Milestone 17: Phone Number Bug Fix
+
+**Bug Found**: Phone number collection infinite loop
+- User provided phone number `555-456-7890` in test profile
+- LLM extracted phone successfully but validation failed
+- Agent kept asking "What phone number should we use?" for 25 turns
+
+**Root Cause**: Test phone `555-456-7890` uses fictional 555 area code, which `phonenumbers` library correctly rejects as invalid
+
+**Fix Applied**:
+- Changed test profile phone from `555-456-7890` to `415-555-1234` (valid area code)
+- Updated in `scripts/test_adversarial.py`
+
+**Test Results** (Kimi Agent + Llama User):
+- Configuration: NVIDIA Kimi agent + Groq Llama user simulator
+- Status: **SUCCESS** - Completed in 12 turns
+- Phases: Contact (5 turns) → Classification (2 turns) → Domain (4 turns) → Review (1 turn) → Complete
+
+**Conversation Flow**:
+1. Contact: Collected name, email, phone (415-555-1234), preferred_contact
+2. Classification: Issue summary + legal domain (landlord_tenant)
+3. Domain: State (NY), deposit ($3000), written_lease, has_photos
+4. Review: Final confirmation - user corrected lease/photos during review
+
+---
+
+## In Progress
 
 ---
 
@@ -14,10 +46,12 @@
 3. ✅ **Fixed template escaping** - JSON in prompts no longer parsed as LangChain variables
 4. ✅ **Updated LlamaUser** - Uses Router for rate limiting
 5. ✅ **Removed langchain-litellm dependency** - Simplified to Router + instructor
+6. ✅ **Updated adversarial test script** - Added `--agent-provider`, `--agent-model`, `--user-provider`, `--user-model` args for separate agent/user LLM configs
 
 **Key Changes**:
 - `src/legal_intake/llm/litellm_facade.py` - Uses Router + instructor
 - `src/legal_intake/simulator/llama_user.py` - Uses Router for rate limiting
+- `scripts/test_adversarial.py` - Now supports separate agent/user providers
 - Added dependency: `instructor`
 - Removed dependency: `langchain-litellm`
 
@@ -83,7 +117,10 @@
 
 ## Blockers
 
-None - Router-based rate limiting working.
+**Active Bug**: Phone number field extraction loop
+- Field extraction succeeds but value not stored in state
+- Agent keeps asking for phone number that was already provided
+- Need to debug contact phase extraction logic
 
 **Known Issues**:
 - Default `rate_limit_per_minute=5` is conservative; increased to 10 in `.env`
@@ -94,18 +131,21 @@ None - Router-based rate limiting working.
 - ✅ **Embedded corrections** - "Yes, but my name is [xxx]" now treated as edit, not confirmation
 
 **Recommended Next Steps**:
-1. Implement embedded correction detection (option 1 or 2 recommended)
-2. Monitor extraction quality across personality types
-3. Consider type checker fixes for `ty` errors (non-blocking)
+1. **Fix phone number extraction bug** - Field extracts but value not stored in state
+2. Implement embedded correction detection (option 1 or 2 recommended)
+3. Monitor extraction quality across personality types
+4. Consider type checker fixes for `ty` errors (non-blocking)
 
 ---
 
 ## Notes
 
 - **Dev Guidelines**:
+  - Use `uv run python` instead of `python` - this project uses uv for dependency management
   - Run `make lint` to check code quality before committing
   - Run `make test` to run tests before committing
   - **Both lint AND tests must pass before committing** - not just one or the other
+  - Fix ALL test warnings before committing - warnings indicate issues that could become errors
   - Third-party library type stubs may be incomplete; use `# type: ignore` comments sparingly
 
 - **LiteLLM Router Configuration**:
@@ -121,8 +161,10 @@ None - Router-based rate limiting working.
   - Cleaner than LangChain for single-shot extraction
 
 - **Models**:
-  - Groq: `moonshotai/kimi-k2-instruct-0905`
-  - NVIDIA: `moonshotai/kimi-k2-instruct`
+  - Agent (NVIDIA): `moonshotai/kimi-k2-instruct-0905`
+  - Agent (Groq): `moonshotai/kimi-k2-instruct-0905`
+  - User Simulator (Groq): `meta-llama/llama-4-scout-17b-16e-instruct`
+  - User Simulator (NVIDIA): `meta/llama-3.1-8b-instruct`
   - OpenAI: `gpt-4o-mini` (fallback)
 
 - **Rate Limiting**:

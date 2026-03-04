@@ -3,6 +3,9 @@
 
 Tests different personalities to see if we hit rate limits.
 Run with: python scripts/test_adversarial.py
+Supports separate agent and user providers:
+  --agent-provider, --agent-model for the intake agent
+  --user-provider, --user-model for the user simulator
 """
 
 import asyncio
@@ -26,7 +29,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.facade import LLMFacade  # noqa: E402
+from legal_intake.llm.litellm_facade import get_litellm_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -44,6 +47,10 @@ async def run_single_conversation(
     personality: PersonalityType,
     profile: UserProfileData,
     max_turns: int = 25,
+    agent_provider: str = "nvidia",
+    agent_model: str = "moonshotai/kimi-k2-instruct-0905",
+    user_provider: str = "groq",
+    user_model: str = "moonshotai/kimi-k2-instruct-0905",
 ) -> tuple[bool, int, str, list[dict]]:
     """Run a single conversation test.
 
@@ -53,16 +60,16 @@ async def run_single_conversation(
     session_id = f"test_{uuid.uuid4().hex[:8]}"
     logger.info(f"Starting {personality.value} test - session: {session_id}")
 
-    # Use Groq for both agent and user
-    # moonshotai/kimi-k2-instruct-0905 supports json_schema structured output
-    llm_config = LLMConfig(provider="groq", model="moonshotai/kimi-k2-instruct-0905")
-    llm = LLMFacade(config=llm_config)
+    # Use specified provider for agent
+    agent_config = LLMConfig(provider=agent_provider, model=agent_model)
+    llm = get_litellm_facade(config=agent_config)
     pipeline = IntakePipeline(llm=llm)
 
     user = LlamaUser(
         personality=personality,
         profile=profile,
-        model="moonshotai/kimi-k2-instruct-0905",  # Better personality consistency
+        provider=user_provider,
+        model=user_model,  # Better personality consistency
     )
 
     state = create_initial_state(session_id)
@@ -81,8 +88,9 @@ async def run_single_conversation(
 
             completion = calculate_completion_percent(state)
             phase = state.get("phase")
+            phase_value = phase.value if phase else None
             logger.info(
-                f"[{session_id}] Turn {turn}: phase={phase.value}, completion={completion:.0f}%"
+                f"[{session_id}] Turn {turn}: phase={phase_value}, completion={completion:.0f}%"
             )
 
             if state.get("phase") == AgentPhase.COMPLETE:
@@ -107,8 +115,59 @@ async def run_single_conversation(
 
 async def main():
     """Run adversarial tests with different personalities."""
-    if not os.getenv("NVIDIA_API_KEY") or not os.getenv("GROQ_API_KEY"):
-        logger.error("Set NVIDIA_API_KEY and GROQ_API_KEY environment variables")
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run adversarial conversation tests")
+    parser.add_argument(
+        "--personalities",
+        "-p",
+        nargs="*",
+        choices=["informed", "confused", "suspicious", "rambling", "hostile"],
+        default=None,
+        help="Personalities to test (default: all)",
+    )
+    parser.add_argument(
+        "--max-turns",
+        "-t",
+        type=int,
+        default=25,
+        help="Maximum turns per conversation (default: 25)",
+    )
+    parser.add_argument(
+        "--agent-provider",
+        choices=["groq", "nvidia"],
+        default=os.getenv("AGENT_PROVIDER", "nvidia"),
+        help="LLM provider for agent (default: from AGENT_PROVIDER env var or nvidia)",
+    )
+    parser.add_argument(
+        "--agent-model",
+        default="moonshotai/kimi-k2-instruct-0905",
+        help="Model for agent (default: moonshotai/kimi-k2-instruct-0905)",
+    )
+    parser.add_argument(
+        "--user-provider",
+        choices=["groq", "nvidia"],
+        default=os.getenv("USER_PROVIDER", "groq"),
+        help="LLM provider for user simulator (default: from USER_PROVIDER env var or groq)",
+    )
+    parser.add_argument(
+        "--user-model",
+        default="moonshotai/kimi-k2-instruct-0905",
+        help="Model for user simulator (default: moonshotai/kimi-k2-instruct-0905)",
+    )
+    args = parser.parse_args()
+
+    if args.agent_provider == "groq" and not os.getenv("GROQ_API_KEY"):
+        logger.error("Set GROQ_API_KEY environment variable for agent")
+        return
+    if args.agent_provider == "nvidia" and not os.getenv("NVIDIA_API_KEY"):
+        logger.error("Set NVIDIA_API_KEY environment variable for agent")
+        return
+    if args.user_provider == "groq" and not os.getenv("GROQ_API_KEY"):
+        logger.error("Set GROQ_API_KEY environment variable for user simulator")
+        return
+    if args.user_provider == "nvidia" and not os.getenv("NVIDIA_API_KEY"):
+        logger.error("Set NVIDIA_API_KEY environment variable for user simulator")
         return
 
     profile = UserProfileData(
@@ -143,7 +202,11 @@ async def main():
         success, turns, session_id, conv_log = await run_single_conversation(
             personality=personality,
             profile=profile,
-            max_turns=25,
+            max_turns=args.max_turns,
+            agent_provider=args.agent_provider,
+            agent_model=args.agent_model,
+            user_provider=args.user_provider,
+            user_model=args.user_model,
         )
         results.append((personality.value, success, turns, session_id, conv_log))
         await asyncio.sleep(2)
