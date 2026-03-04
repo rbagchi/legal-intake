@@ -426,15 +426,3 @@ Examples:
 def get_facade(config: LLMConfig | None = None) -> "LLMFacade":
     """Get the singleton LLM facade instance."""
     return LLMFacade(config)
-
-
-def get_litellm_facade(config: LLMConfig | None = None) -> "LLMFacade":
-    """Deprecated - use get_facade() instead."""
-    import warnings
-
-    warnings.warn(
-        "get_litellm_facade is deprecated, use get_facade() instead",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return get_facade(config)
