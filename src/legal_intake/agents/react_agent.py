@@ -165,6 +165,13 @@ class ReActInterviewAgent(BaseAgent):
                 self._awaiting_review_confirmation = True
                 state["awaiting_review_confirmation"] = True
                 return self._generate_review_response(state, AgentPhase.REVIEW)
+            elif "review" in reviewed_phases and not self._awaiting_review_confirmation:
+                state = transition_phase(state)
+                self._add_reasoning(
+                    thought="Review confirmed, transitioning to complete",
+                    action="transition_phase",
+                    observation=f"New phase: {state.get('phase')}",
+                )
 
         if state.get("phase") == AgentPhase.COMPLETE:
             return state, AgentResponse(

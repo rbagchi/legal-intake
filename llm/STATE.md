@@ -169,10 +169,11 @@
 - ✅ **Embedded corrections** - "Yes, but my name is [xxx]" now treated as edit, not confirmation
 
 **Recommended Next Steps**:
-1. **Fix phone number extraction bug** - Field extracts but value not stored in state
-2. Implement embedded correction detection (option 1 or 2 recommended)
-3. Monitor extraction quality across personality types
-4. Consider type checker fixes for `ty` errors (non-blocking)
+1. ~~Fix phone number extraction bug~~ - FIXED (d2065d0): Changed to lenient validation, accepts 555-xxx-xxxx
+2. ~~Implement embedded correction detection~~ - FIXED (04874f5): "Yes, but my name is [xxx]" treated as edit
+3. ~~Fix REVIEW phase not transitioning to COMPLETE~~ - FIXED: Added transition after review confirmed
+4. Monitor extraction quality across personality types
+5. Consider type checker fixes for `ty` errors (non-blocking)
 
 ---
 

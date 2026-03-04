@@ -9,6 +9,35 @@ from legal_intake.state.conversation import (
     get_missing_fields_for_phase,
 )
 
+DOMAIN_FIELDS = {
+    "state",
+    "deposit_amount",
+    "move_out_date",
+    "has_written_lease",
+    "has_checklist",
+    "has_photos",
+}
+CONTACT_FIELDS = {"full_name", "email", "phone", "preferred_contact"}
+CLASSIFICATION_FIELDS = {"issue_summary", "legal_domain"}
+
+
+def get_data_key_for_field(field_name: str) -> str:
+    """Get the data key for a field based on which phase it belongs to.
+
+    Args:
+        field_name: Name of the field
+
+    Returns:
+        Key name for storing field data
+    """
+    if field_name in DOMAIN_FIELDS:
+        return "domain_data"
+    if field_name in CLASSIFICATION_FIELDS:
+        return "issue_data"
+    if field_name in CONTACT_FIELDS:
+        return "contact_data"
+    return "contact_data"
+
 
 def get_data_key_for_phase(phase: AgentPhase) -> str:
     """Get the data key for a phase.
@@ -45,8 +74,7 @@ def update_state_field(
         New state with updated field
     """
     new_state = deepcopy(state)
-    phase = state.get("phase", AgentPhase.CONTACT)
-    data_key = get_data_key_for_phase(phase)
+    data_key = get_data_key_for_field(field_name)
 
     data = dict(new_state.get(data_key, {}))
     data[field_name] = value
