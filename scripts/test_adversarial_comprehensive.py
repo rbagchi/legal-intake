@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.facade import get_litellm_facade  # noqa: E402
+from legal_intake.llm.facade import get_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -132,7 +132,7 @@ async def analyze_conversation_quality(
     """Analyze conversation quality using LLM-based evaluation."""
 
     llm_config = LLMConfig(provider=provider, model=model)
-    llm = get_litellm_facade(config=llm_config)
+    llm = get_facade(config=llm_config)
 
     transcript_text = "\n\n".join(
         f"{m['role'].upper()}: {m['content']}" for m in metrics.transcript
@@ -219,7 +219,7 @@ async def run_single_conversation(
     logger.info(f"Starting {personality.value} test - session: {session_id}")
 
     llm_config = LLMConfig(provider=provider, model=model)
-    llm = get_litellm_facade(config=llm_config)
+    llm = get_facade(config=llm_config)
     pipeline = IntakePipeline(llm=llm)
 
     # Agent uses Kimi, user uses Llama model

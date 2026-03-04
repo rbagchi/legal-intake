@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from legal_intake.llm.facade import get_litellm_facade
+from legal_intake.llm.facade import get_facade
 from legal_intake.llm.base import BaseLLM, LLMConfig
 
 logging.basicConfig(
@@ -158,7 +158,7 @@ async def main():
     print(f"\nInitializing LLM with provider: {args.provider}")
 
     config = LLMConfig(provider=args.provider, model=args.model)
-    facade = get_litellm_facade(config=config)
+    facade = get_facade(config=config)
 
     print(f"Model: {config.model}")
 

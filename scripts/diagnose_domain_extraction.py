@@ -21,7 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-from legal_intake.llm.facade import get_litellm_facade
+from legal_intake.llm.facade import get_facade
 from legal_intake.llm.base import LLMConfig
 
 DOMAIN_INPUTS = [
@@ -70,7 +70,7 @@ async def test_raw_extraction(
     print("=" * 70)
 
     config = LLMConfig(provider=provider, model=model)
-    facade = get_litellm_facade(config=config)
+    facade = get_facade(config=config)
 
     print(f"\nModel: {config.model}")
     print(f"\nDomainExtraction Schema:")
@@ -122,7 +122,7 @@ async def test_facade_extraction(
     print("=" * 70)
 
     config = LLMConfig(provider=provider, model=model)
-    facade = get_litellm_facade(config=config)
+    facade = get_facade(config=config)
 
     print(f"\nModel: {config.model}")
 
@@ -167,7 +167,7 @@ async def test_with_user_simulator(
     from legal_intake.state.conversation import create_initial_state, AgentPhase
 
     config = LLMConfig(provider=provider, model=model)
-    llm = get_litellm_facade(config=config)
+    llm = get_facade(config=config)
     pipeline = IntakePipeline(llm=llm)
 
     profile = UserProfileData(

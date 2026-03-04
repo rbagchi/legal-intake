@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.llm.base import LLMConfig
-from legal_intake.llm.facade import get_litellm_facade
+from legal_intake.llm.facade import get_facade
 from legal_intake.state.conversation import AgentPhase, create_initial_state
 
 
@@ -30,7 +30,7 @@ async def trace_classification(
     """Trace through classification phase step by step."""
 
     config = LLMConfig(provider=provider, model=model)
-    llm = get_litellm_facade(config=config)
+    llm = get_facade(config=config)
     agent = ReActInterviewAgent(llm=llm)
 
     state = create_initial_state("test_session_123")

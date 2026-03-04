@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from legal_intake.llm.base import LLMConfig  # noqa: E402
-from legal_intake.llm.facade import get_litellm_facade  # noqa: E402
+from legal_intake.llm.facade import get_facade  # noqa: E402
 from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
 from legal_intake.simulator.llama_user import (  # noqa: E402
     LlamaUser,
@@ -62,7 +62,7 @@ async def run_single_conversation(
 
     # Use specified provider for agent
     agent_config = LLMConfig(provider=agent_provider, model=agent_model)
-    llm = get_litellm_facade(config=agent_config)
+    llm = get_facade(config=agent_config)
     pipeline = IntakePipeline(llm=llm)
 
     user = LlamaUser(
