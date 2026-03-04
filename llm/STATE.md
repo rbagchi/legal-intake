@@ -1,6 +1,44 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 18 - Complete Conversation Testing
+## Status: Milestone 19 - Generalized Domain Agents (Planning)
+
+---
+
+## In Progress
+
+### Milestone 19: Externalize Prompts & Domain-Specific Schemas
+
+**Goal**: Move prompts and schemas from hardcoded Python to YAML configs, enabling domain-specific agents with different field schemas.
+
+**Design Document**: `llm/GENERALIZED_DOMAIN_PLAN.md`
+
+**Why Needed**:
+- Current `DomainExtraction` schema is hardcoded for landlord/tenant only
+- Each legal domain needs different fields (e.g., personal injury needs incident_type, injury_description)
+- Prompts should be configurable without code changes
+
+**Implementation Plan** (see GENERALIZED_DOMAIN_PLAN.md for details):
+1. Create `AgentConfig` and `AgentRegistry` classes
+2. Write YAML config files for 8 legal domains
+3. Create `DomainAgent` class using config + dynamic schema
+4. Refactor `LiteLLMFacade` - remove hardcoded prompts/schemas (100+ lines)
+5. Integration testing with adversarial script
+6. Add config validation
+7. Remove legacy `facade.py` - update notebooks to use `get_litellm_facade()`
+
+**Files to Refactor**:
+- `litellm_facade.py`: Remove VALID_DOMAINS, schemas (lines 30-100), hardcoded prompts (lines 269-283, 326-349), field mappings (lines 381-410)
+- `facade.py`: Delete entirely (68 lines) - deprecated compatibility layer only used in 2 notebooks
+
+**Domain Survey** (from samples/Untitled.csv):
+- landlord_tenant: deposit, photos, checklist, move_out_date, landlord_response
+- personal_injury: incident_date, injury_description, liable_party, location_type
+- auto_insurance: accident_type, vehicle_value, other_parties, policy_limits_issue
+- employment_law: employment_type, pay_type, hours_worked, issue_type
+- consumer_legal: vendor_name, amount_paid, has_contract, vendor_status
+- contract_law: contract_type, parties_involved, equity_terms, consideration
+- product_liability: product_type, defect_type, injury_severity, has_evidence
+- insurance_claims: claim_type, policy_type, denial_reason, appeal_attempts
 
 ---
 
