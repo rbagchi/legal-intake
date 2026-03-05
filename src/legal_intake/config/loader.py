@@ -56,6 +56,7 @@ class AgentConfig(BaseModel):
     )
     confirmation_prompt: str | None = Field(default=None, description="Confirmation prompt")
     revision_prompt: str | None = Field(default=None, description="Revision prompt")
+    next_steps: str | None = Field(default=None, description="Next steps after completion")
 
     @model_validator(mode="before")
     @classmethod

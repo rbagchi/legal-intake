@@ -83,6 +83,7 @@ class DomainPhaseConfig(BaseModel):
     pre_extract: bool = Field(
         default=True, description="Whether to extract from prior conversation"
     )
+    next_steps: str | None = Field(default=None, description="Next steps to show after completion")
 
     def build_schema(self) -> type[BaseModel]:
         """Build a Pydantic model from field definitions."""
@@ -166,6 +167,7 @@ def get_domain_config(domain: str) -> DomainPhaseConfig | None:
                     for f in yaml_config.fields
                 ],
                 pre_extract=yaml_config.pre_extract,
+                next_steps=yaml_config.next_steps if hasattr(yaml_config, "next_steps") else None,
             )
     except Exception:
         pass

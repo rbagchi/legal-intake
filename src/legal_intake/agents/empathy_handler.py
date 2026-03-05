@@ -1,0 +1,202 @@
+"""Empathy handler for legal intake conversations.
+
+Provides empathetic responses based on detected emotional state.
+Uses delegate pattern for better testability and composition.
+"""
+
+import random
+
+
+class EmpathyHandler:
+    """Handles empathy detection and response generation."""
+
+    ACKNOWLEDGMENT_PATTERNS = [
+        "I understand this must be a difficult time for you.",
+        "Thank you for reaching out. I'm here to help you through this.",
+        "I can hear the concern in your message, and I want you to know we're here to support you.",
+    ]
+
+    VALIDATION_PATTERNS = [
+        "That sounds really stressful.",
+        "I can understand why you'd be worried about that.",
+        "It's completely normal to feel overwhelmed in this situation.",
+    ]
+
+    REASSURANCE_PATTERNS = [
+        "You've taken the right first step by reaching out.",
+        "We'll work through this together.",
+        "Our team has helped many people in similar situations.",
+    ]
+
+    def __init__(self) -> None:
+        """Initialize empathy handler."""
+        self._last_emotion_type: str = ""
+        self._acknowledgment_count: int = 0
+        self._max_acknowledgments_per_conversation: int = 2
+
+    def reset(self) -> None:
+        """Reset state for new conversation."""
+        self._last_emotion_type = ""
+        self._acknowledgment_count = 0
+
+    def detect_emotional_state(self, message: str) -> dict[str, bool]:
+        """Detect emotional indicators in user message.
+
+        Args:
+            message: User's message text
+
+        Returns:
+            Dictionary of emotion types detected
+        """
+        indicators = {
+            "stress": [
+                "worried",
+                "stressed",
+                "anxious",
+                "scared",
+                "afraid",
+                "nervous",
+                "overwhelmed",
+                "panicking",
+            ],
+            "urgency": [
+                "urgent",
+                "asap",
+                "deadline",
+                "soon",
+                "immediately",
+                "next month",
+                "expiring",
+            ],
+            "frustration": [
+                "frustrated",
+                "angry",
+                "tired of",
+                "fed up",
+                "won't",
+                "refusing",
+                "ignoring",
+            ],
+            "confusion": [
+                "confused",
+                "don't understand",
+                "not sure",
+                "don't know what",
+                "overwhelmed",
+                "don't know where",
+            ],
+            "crisis": [
+                "emergency",
+                "crisis",
+                "desperate",
+                "nowhere to go",
+                "arrested",
+                "first offense",
+                "first time ever",
+            ],
+        }
+
+        detected: dict[str, bool] = {}
+        message_lower = message.lower()
+
+        for emotion, keywords in indicators.items():
+            if any(kw in message_lower for kw in keywords):
+                detected[emotion] = True
+
+        return detected
+
+    def generate_acknowledgment(
+        self,
+        user_message: str,
+        emotional_state: dict[str, bool],
+        domain_context: str | None = None,
+        turn_count: int = 0,
+    ) -> str:
+        """Generate empathetic acknowledgment.
+
+        Args:
+            user_message: User's message text
+            emotional_state: Detected emotions
+            domain_context: Legal domain (e.g., 'immigration')
+            turn_count: Current turn number
+
+        Returns:
+            Empathetic acknowledgment text, or empty string if none needed
+        """
+        if self._acknowledgment_count >= self._max_acknowledgments_per_conversation:
+            return ""
+
+        if not emotional_state and not domain_context:
+            return ""
+
+        same_emotion_as_last = emotional_state.get(self._last_emotion_type, False)
+        if same_emotion_as_last and self._acknowledgment_count > 0:
+            return ""
+
+        parts: list[str] = []
+
+        if emotional_state.get("crisis"):
+            parts.append(
+                "I can hear that you're in a really difficult situation. "
+                "I want you to know that you've taken an important step by "
+                "reaching out, and we're here to help you through this."
+            )
+            self._last_emotion_type = "crisis"
+            self._acknowledgment_count += 1
+            return " ".join(parts)
+
+        if emotional_state.get("stress"):
+            parts.append(random.choice(self.ACKNOWLEDGMENT_PATTERNS))
+            parts.append(random.choice(self.VALIDATION_PATTERNS))
+            self._last_emotion_type = "stress"
+            self._acknowledgment_count += 1
+            return " ".join(parts)
+
+        if emotional_state.get("urgency"):
+            parts.append(
+                "I understand this feels urgent, and I'm going to help you as quickly as I can."
+            )
+            self._last_emotion_type = "urgency"
+            self._acknowledgment_count += 1
+            return " ".join(parts)
+
+        if emotional_state.get("frustration"):
+            parts.append(random.choice(self.VALIDATION_PATTERNS))
+            parts.append("Let me help you find a path forward.")
+            self._last_emotion_type = "frustration"
+            self._acknowledgment_count += 1
+            return " ".join(parts)
+
+        if emotional_state.get("confusion"):
+            parts.append(
+                "I know this can feel overwhelming - there's a lot to navigate "
+                "in these situations. Don't worry, we'll take it step by step."
+            )
+            self._last_emotion_type = "confusion"
+            self._acknowledgment_count += 1
+            return " ".join(parts)
+
+        if domain_context and turn_count <= 1:
+            domain_name = domain_context.replace("_", " ").title()
+            acknowledgment = (
+                f"Thank you for reaching out about your {domain_name} matter. I'm here to help you."
+            )
+            self._last_emotion_type = "domain"
+            self._acknowledgment_count += 1
+            return acknowledgment
+
+        return ""
+
+    def blend_question_with_context(self, question: str, acknowledgment: str) -> str:
+        """Blend acknowledgment and question naturally.
+
+        Args:
+            question: The question to ask
+            acknowledgment: Empathetic acknowledgment
+
+        Returns:
+            Combined text
+        """
+        if acknowledgment:
+            return f"{acknowledgment} {question}"
+        return question

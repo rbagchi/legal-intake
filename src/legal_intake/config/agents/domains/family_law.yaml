@@ -113,3 +113,21 @@ fields:
     required: false
 
 pre_extract: true
+
+next_steps: |
+  Thank you for completing the intake. Here's what happens next:
+  
+  1. We'll schedule a call with a family law attorney within 24 hours
+  2. Please gather these documents before the call:
+     - Recent pay stubs (both you and your spouse)
+     - Marriage certificate
+     - Any existing custody agreements or court orders
+     - List of marital assets and debts
+  3. The attorney will review your case and explain Illinois custody factors
+  4. We'll discuss temporary orders if needed for stability
+  
+  In Illinois, custody decisions focus on the child's best interests, considering:
+  - Each parent's caretaking role
+  - The child's adjustment to home/school/community
+  - Both parents' work schedules and availability
+  - Any safety concerns
