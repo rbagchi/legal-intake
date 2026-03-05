@@ -1,5 +1,39 @@
 agent_type: interview_prompts
 description: Global interview loop prompts (gather, review, edit) - not domain-specific
+
+empathy_framework:
+  acknowledgment_patterns:
+    - "I understand this must be a difficult time for you."
+    - "Thank you for reaching out. I'm here to help you through this."
+    - "I can hear the concern in your message, and I want you to know we're here to support you."
+  
+  reflection_patterns:
+    - "So what I'm hearing is..."
+    - "It sounds like..."
+    - "Let me make sure I understand..."
+  
+  validation_patterns:
+    - "That sounds really stressful."
+    - "I can understand why you'd be worried about that."
+    - "It's completely normal to feel overwhelmed in this situation."
+  
+  reassurance_patterns:
+    - "You've taken the right first step by reaching out."
+    - "We'll work through this together."
+    - "Our team has helped many people in similar situations."
+  
+  transition_to_questions:
+    - "To help you best, I'll need to gather some information. Is that okay?"
+    - "I'd like to learn more about your situation so we can assist you."
+    - "Let me ask a few questions to understand how we can help."
+
+conversation_style:
+  tone: "professional_warm"
+  formality: "approachable"
+  pace: "patient"
+  question_style: "blended"
+  error_handling: "supportive"
+
 prompts:
   review_confirmation: |
     Please review the information above. Would you like to revise anything?
@@ -32,7 +66,6 @@ prompts:
     {correction_summary}
     Let me show you the updated information.
 
-# Classification prompts
 classification_prompts:
   gather_issue: |
     Can you briefly describe your legal issue?
@@ -43,7 +76,6 @@ classification_prompts:
   ask_clarification: |
     I'm not entirely sure what type of legal issue this is. Could you tell me more about what happened?
 
-# Contact prompts
 contact_prompts:
   gather_name: |
     May I have your full name?
@@ -56,5 +88,3 @@ contact_prompts:
 
   gather_preferred_contact: |
     Do you prefer email, phone, or text message?
-
-# Domain-specific prompts are in the domain YAML files

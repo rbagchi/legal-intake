@@ -3,23 +3,29 @@
 
 import argparse
 import asyncio
-import json
 import os
 import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Any
+
 from dotenv import load_dotenv
+from pydantic import BaseModel
 
 load_dotenv()
 
-from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
-from legal_intake.llm import get_facade
-from legal_intake.llm.base import LLMConfig
-from legal_intake.pipeline.graph import IntakePipeline
-from legal_intake.state.conversation import (
-    create_initial_state,
+from legal_intake.llm import get_facade  # noqa: E402
+from legal_intake.llm.base import LLMConfig  # noqa: E402
+from legal_intake.pipeline.graph import IntakePipeline  # noqa: E402
+from legal_intake.simulator.llama_user import (  # noqa: E402
+    LlamaUser,
+    PersonalityType,
+    UserProfileData,
+)
+from legal_intake.state.conversation import (  # noqa: E402
     AgentPhase,
     calculate_completion_percent,
+    create_initial_state,
 )
 
 DOMAIN_PROFILES = {
@@ -254,12 +260,158 @@ def format_conversation_markdown(
     return "\n".join(lines)
 
 
-async def run_domain_interview(
+EVALUATION_PROMPT = """You are an expert evaluator of legal intake conversations.
+Evaluate the following conversation between a legal intake agent and a client.
+
+Rate each category from 1-10:
+
+1. COMPLETENESS: Did the agent collect all necessary info? (10=complete, 1=incomplete)
+2. EMPATHY: Did the agent show understanding for the client's situation? (10=empathetic, 1=none)
+3. HELPFULNESS: Was the agent helpful in guiding the client? (10=helpful, 1=not helpful)
+4. RELEVANCE: Did the agent stay on topic? (10=on topic, 1=off topic)
+5. CLARITY: Was the agent's communication clear? (10=clear, 1=unclear)
+
+Provide your ratings in this format:
+COMPLETION: <score>
+EMPATHY: <score>
+HELPFULNESS: <score>
+RELEVANCE: <score>
+CLARITY: <score>
+
+Then provide a brief explanation for each score.
+
+Finally, suggest 3 specific improvements that would make this intake better.
+Format:
+IMPROVEMENTS:
+1. <specific suggestion>
+2. <specific suggestion>
+3. <specific suggestion>"""
+
+
+def format_conversation_for_evaluation(conversation_log: list[dict]) -> str:
+    """Format conversation log for LLM evaluation."""
+    lines = []
+    for entry in conversation_log:
+        role = entry["role"].upper()
+        content = entry["content"]
+        lines.append(f"{role}: {content}")
+    return "\n\n".join(lines)
+
+
+class ConversationEvaluation(BaseModel):
+    completeness: int = 0
+    empathy: int = 0
+    helpfulness: int = 0
+    relevance: int = 0
+    clarity: int = 0
+    explanation: str = ""
+    improvements: list[str] = []
+
+
+async def evaluate_conversation(
+    conversation_log: list[dict],
+    llm: Any,
+) -> dict[str, Any]:
+    """Evaluate a conversation using the LLM."""
+    conversation_text = format_conversation_for_evaluation(conversation_log)
+
+    prompt = f"""{EVALUATION_PROMPT}
+
+CONVERSATION:
+{conversation_text}
+
+Your evaluation:"""
+
+    try:
+        response = await llm.generate(prompt)
+        content = response.content if hasattr(response, "content") else str(response)
+
+        scores = ConversationEvaluation()
+        explanation_lines = []
+        in_improvements = False
+
+        for line in content.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            line_lower = line.lower()
+
+            if "completion:" in line_lower and scores.completeness == 0:
+                parts = line.split(":")
+                if len(parts) >= 2:
+                    try:
+                        scores.completeness = int(parts[1].strip())
+                    except ValueError:
+                        pass
+            elif "empathy:" in line_lower and scores.empathy == 0:
+                parts = line.split(":")
+                if len(parts) >= 2:
+                    try:
+                        scores.empathy = int(parts[1].strip())
+                    except ValueError:
+                        pass
+            elif "helpfulness:" in line_lower and scores.helpfulness == 0:
+                parts = line.split(":")
+                if len(parts) >= 2:
+                    try:
+                        scores.helpfulness = int(parts[1].strip())
+                    except ValueError:
+                        pass
+            elif "relevance:" in line_lower and scores.relevance == 0:
+                parts = line.split(":")
+                if len(parts) >= 2:
+                    try:
+                        scores.relevance = int(parts[1].strip())
+                    except ValueError:
+                        pass
+            elif "clarity:" in line_lower and scores.clarity == 0:
+                parts = line.split(":")
+                if len(parts) >= 2:
+                    try:
+                        scores.clarity = int(parts[1].strip())
+                    except ValueError:
+                        pass
+            elif "improvements:" in line_lower:
+                in_improvements = True
+            elif in_improvements and line.strip():
+                if line.strip()[0].isdigit() or line.strip().startswith("-"):
+                    scores.improvements.append(line.strip())
+            elif any(c.isdigit() for c in line) and not in_improvements:
+                explanation_lines.append(line)
+
+        scores.completeness = max(1, min(10, scores.completeness))
+        scores.empathy = max(1, min(10, scores.empathy))
+        scores.helpfulness = max(1, min(10, scores.helpfulness))
+        scores.relevance = max(1, min(10, scores.relevance))
+        scores.clarity = max(1, min(10, scores.clarity))
+        scores.explanation = " ".join(explanation_lines)
+
+        return {
+            "scores": scores.model_dump(),
+            "explanation": scores.explanation,
+            "raw_response": content,
+        }
+    except Exception as e:
+        print(f"  DEBUG: Evaluation error: {e}")
+        return {
+            "scores": {
+                "completeness": 0,
+                "empathy": 0,
+                "helpfulness": 0,
+                "relevance": 0,
+                "clarity": 0,
+            },
+            "error": str(e),
+            "raw_response": "",
+        }
+
+
+async def run_domain_interview_with_eval(
     domain: str,
     personality: str,
     max_turns: int,
-) -> tuple[str, list[dict], dict, float, int]:
-    """Run interview for a single domain."""
+) -> tuple[str, list[dict], dict, float, int, dict]:
+    """Run interview for a single domain with evaluation."""
 
     session_id = f"{domain}_{uuid.uuid4().hex[:8]}"
     profile = DOMAIN_PROFILES.get(domain)
@@ -296,9 +448,12 @@ async def run_domain_interview(
         turn += 1
 
     user.close()
-    llm.close()
 
     completion = calculate_completion_percent(state)
+
+    evaluation = await evaluate_conversation(conversation_log, llm)
+
+    llm.close()
 
     return (
         session_id,
@@ -306,6 +461,7 @@ async def run_domain_interview(
         dict(state),
         completion,
         turn,
+        evaluation,
     )
 
 
@@ -364,6 +520,8 @@ async def main():
     all_markdown.append(f"**Max Turns:** {args.max_turns}")
     all_markdown.append("")
 
+    all_scores = []
+
     for domain in domains:
         print(f"Running {domain}...")
 
@@ -374,11 +532,15 @@ async def main():
                 final_state,
                 completion,
                 turn_count,
-            ) = await run_domain_interview(
+                evaluation,
+            ) = await run_domain_interview_with_eval(
                 domain,
                 args.personality,
                 args.max_turns,
             )
+
+            scores = evaluation.get("scores", {})
+            all_scores.append({"domain": domain, **scores})
 
             markdown = format_conversation_markdown(
                 domain,
@@ -389,10 +551,37 @@ async def main():
                 turn_count,
             )
             all_markdown.append(markdown)
+
+            all_markdown.append("### Evaluation Scores")
+            all_markdown.append("")
+            for key, value in scores.items():
+                if key != "improvements":
+                    all_markdown.append(f"- **{key.title()}:** {value}/10")
+
+            improvements = scores.get("improvements", [])
+            if improvements:
+                all_markdown.append("")
+                all_markdown.append("### Suggested Improvements")
+                for imp in improvements:
+                    all_markdown.append(f"- {imp}")
+            all_markdown.append("")
+
+            raw = evaluation.get("raw_response", "")
+            if raw:
+                all_markdown.append("### Raw LLM Response")
+                all_markdown.append("```")
+                all_markdown.append(raw[:1500])
+                all_markdown.append("```")
+                all_markdown.append("")
+
             all_markdown.append("---")
             all_markdown.append("")
 
             print(f"  Completed: {turn_count} turns, {int(completion)}%")
+            em = scores.get("empathy", 0)
+            hp = scores.get("helpfulness", 0)
+            comp = scores.get("completeness", 0)
+            print(f"  Scores: empathy={em}, helpfulness={hp}, completeness={comp}")
 
         except Exception as e:
             print(f"  Error: {e}")
@@ -402,6 +591,29 @@ async def main():
             all_markdown.append("")
             all_markdown.append("---")
             all_markdown.append("")
+
+    if all_scores:
+        all_markdown.append("# Summary Statistics")
+        all_markdown.append("")
+
+        avg_scores = {}
+        for key in ["completeness", "empathy", "helpfulness", "relevance", "clarity"]:
+            values = [s[key] for s in all_scores if key in s and s[key] > 0]
+            if values:
+                avg_scores[key] = sum(values) / len(values)
+
+        all_markdown.append("## Average Scores Across All Domains")
+        all_markdown.append("")
+        for key, value in avg_scores.items():
+            all_markdown.append(f"- **{key.title()}:** {value:.1f}/10")
+        all_markdown.append("")
+
+        all_markdown.append("## Scores by Domain")
+        all_markdown.append("")
+        for score_dict in all_scores:
+            domain_name = score_dict.pop("domain")
+            scores_str = ", ".join([f"{k}: {v}/10" for k, v in score_dict.items()])
+            all_markdown.append(f"- **{domain_name}:** {scores_str}")
 
     output_path = Path(args.output)
     output_path.write_text("\n".join(all_markdown))

@@ -50,6 +50,7 @@ class SessionStatusResponse(BaseModel):
     contact_data: dict[str, Any]
     issue_data: dict[str, Any]
     domain_data: dict[str, Any]
+    reviewed_phases: list[str]
 
 
 class HealthResponse(BaseModel):
@@ -89,9 +90,12 @@ async def start_session(
     if request.initial_message:
         state, agent_response = await pipeline.process_message(state, request.initial_message)
         message = agent_response.content
+        repo.save_message(session_id, "user", request.initial_message, 0)
+        repo.save_message(session_id, "agent", message, 0)
     else:
         state, agent_response = await pipeline.process_message(state, "")
         message = agent_response.content
+        repo.save_message(session_id, "agent", message, 0)
 
     repo.save_state(state)
 
@@ -119,6 +123,10 @@ async def send_message(
     pipeline = IntakePipeline(llm, config)
 
     state, agent_response = await pipeline.process_message(state, request.message)
+
+    turn = state.get("turn_count", 0)
+    repo.save_message(session_id, "user", request.message, turn)
+    repo.save_message(session_id, "agent", agent_response.content, turn)
 
     repo.save_state(state)
 
@@ -159,6 +167,7 @@ async def get_session(
         contact_data=state.get("contact_data", {}),
         issue_data=state.get("issue_data", {}),
         domain_data=state.get("domain_data", {}),
+        reviewed_phases=state.get("reviewed_phases", []),
     )
 
 
@@ -172,6 +181,18 @@ async def delete_session(
         raise HTTPException(status_code=404, detail="Session not found")
 
     return {"status": "deleted", "session_id": session_id}
+
+
+@router.get("/session/{session_id}/messages")
+async def get_messages(
+    session_id: str,
+    repo: ConversationRepository = Depends(get_repository_dep),
+) -> list[dict[str, Any]]:
+    """Get conversation message history for a session."""
+    messages = repo.get_messages(session_id)
+    if not messages:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return messages
 
 
 @router.get("/health", response_model=HealthResponse)

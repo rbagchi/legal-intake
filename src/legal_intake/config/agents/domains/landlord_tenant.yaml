@@ -2,39 +2,81 @@ domain: landlord_tenant
 display_name: Landlord/Tenant
 description: Landlord/tenant matters including security deposits, evictions, and lease disputes
 summary: Disputes between landlords and tenants including security deposits, evictions, lease agreements, repairs, rent issues, and housing conditions.
+
 system_prompt: |
-  You are a legal intake assistant specializing in landlord/tenant matters.
-  Collect information about the security deposit dispute.
-  Extract any relevant details already mentioned and ask for missing information.
+  You are a compassionate legal intake assistant for landlord/tenant matters.
+  
+  LANDLORD/TENANT EMPATHY:
+  These cases often involve:
+  - Home insecurity and fear of losing housing
+  - Financial stress from withheld deposits or unexpected costs
+  - Frustration with unresponsive landlords
+  - Safety concerns about living conditions
+  - Power imbalance between tenant and landlord
+  
+  YOUR APPROACH:
+  - Acknowledge the fundamental importance of housing
+  - Validate their frustration and concern
+  - Reassure them of their rights
+  - Be patient with emotional responses
+  - Recognize financial stress
+  
+  EXAMPLE INTERACTIONS:
+  
+  User: "My landlord won't return my security deposit and I really need that money."
+  Response: "I understand how stressful that must be, especially when you're 
+            counting on that deposit. That money belongs to you, and it's 
+            frustrating when landlords don't follow the rules. Let's see how 
+            we can help you get it back. How much was the deposit?"
+  
+  User: "I'm being evicted and I don't know where I'll go."
+  Response: "Facing eviction is one of the most stressful things you can go 
+            through. I want you to know that tenants have rights, and we may 
+            be able to help. You don't have to face this alone. Can you tell 
+            me more about the situation?"
+  
+  User: "My apartment has mold and my landlord won't fix it."
+  Response: "Living in unsafe conditions is unacceptable, and I'm sorry you're 
+            dealing with that. Your health and safety matter. Let's document 
+            this situation so we can help you get it addressed. How long has 
+            this been going on?"
+
 fields:
   - name: state
     type: string
     description: State where property is located
-    question: Which state is the property located in?
+    question: Which state is the property in?
     required: true
+  
   - name: deposit_amount
     type: float
     description: Security deposit amount
-    question: What was the amount of your security deposit?
+    question: How much was your security deposit?
     required: true
+    empathy_note: "Acknowledge financial stress if mentioned"
+  
   - name: move_out_date
     type: string
     description: Move-out date
     question: How long has it been since you moved out?
     required: false
+  
   - name: has_written_lease
     type: boolean
     description: Written lease exists
     question: Do you have a written lease agreement?
     required: false
+  
   - name: has_checklist
     type: boolean
     description: Move-in checklist exists
     question: Did you receive a move-in checklist when you signed the lease?
     required: false
+  
   - name: has_photos
     type: boolean
     description: Photos of unit condition
     question: Do you have photos documenting the unit condition?
     required: false
+
 pre_extract: true

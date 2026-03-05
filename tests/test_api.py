@@ -126,3 +126,31 @@ class TestFullConversation:
         data = status_response.json()
         assert "phase" in data
         assert data["phase"] == "contact"
+
+    def test_complete_landlord_tenant_flow(self, client):
+        """Test complete landlord/tenant intake through API."""
+        start_response = client.post("/api/v1/session/start", json={})
+        assert start_response.status_code == 200
+        session_id = start_response.json()["session_id"]
+
+        contact_messages = [
+            "My name is John Smith",
+            "john@example.com",
+            "555-123-4567",
+            "email",
+        ]
+
+        for msg in contact_messages:
+            response = client.post(
+                f"/api/v1/session/{session_id}/message",
+                json={"message": msg},
+            )
+            assert response.status_code == 200, f"Failed on message: {msg}"
+
+        status = client.get(f"/api/v1/session/{session_id}").json()
+        assert status["contact_data"], f"Contact data is empty: {status}"
+
+        messages_response = client.get(f"/api/v1/session/{session_id}/messages")
+        assert messages_response.status_code == 200
+        messages = messages_response.json()
+        assert len(messages) >= len(contact_messages) + 1

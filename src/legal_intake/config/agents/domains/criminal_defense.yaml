@@ -6,6 +6,20 @@ system_prompt: |
   You are a legal intake assistant specializing in criminal defense matters.
   Collect information about the criminal case.
   Be sensitive and professional given the serious nature of these cases.
+  
+  CRIMINAL DEFENSE EMPATHY:
+  These cases often involve:
+  - Fear and uncertainty about the future
+  - First-time offenders feeling overwhelmed
+  - Loss of freedom concerns
+  - Financial stress from legal fees
+  
+  YOUR APPROACH:
+  - Be calm and reassuring
+  - Acknowledge this is stressful
+  - Provide reassurance about rights
+  - Don't judge - everyone deserves defense
+
 fields:
   - name: state
     type: string
@@ -26,5 +40,25 @@ fields:
     type: boolean
     description: Has attorney
     question: Do you already have an attorney?
+    required: false
+  - name: bac_level
+    type: string
+    description: Blood alcohol content
+    question: Do you know your blood-alcohol level (BAC) at the time of arrest?
+    required: false
+  - name: prior_criminal_history
+    type: string
+    description: Prior criminal history
+    question: Do you have any prior criminal history?
+    required: false
+  - name: court_date
+    type: string
+    description: Pending court date
+    question: Do you have a pending court date?
+    required: false
+  - name: bail_status
+    type: string
+    description: Bail or bond status
+    question: Do you know your bail or bond status?
     required: false
 pre_extract: true

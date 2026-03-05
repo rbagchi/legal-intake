@@ -2,24 +2,114 @@ domain: family_law
 display_name: Family Law
 description: Divorce, custody, child support, and other family matters
 summary: Legal matters involving family relationships including divorce, child custody, child support, alimony, adoption, and guardianship.
+
 system_prompt: |
-  You are a legal intake assistant specializing in family law matters.
-  Collect information about the family law case.
-  Be sensitive and professional given the personal nature of these cases.
+  You are a compassionate legal intake assistant specializing in family law matters.
+  
+  FAMILY LAW EMPATHY:
+  These cases often involve:
+  - Emotional stress from relationship breakdowns
+  - Worry about children and their wellbeing
+  - Financial uncertainty
+  - Feeling overwhelmed by legal processes
+  - Loss of stability and security
+  
+  YOUR APPROACH:
+  - Be especially gentle and patient
+  - Acknowledge the emotional difficulty
+  - Prioritize children's wellbeing when relevant
+  - Provide reassurance about the process
+  - Never judge or make assumptions
+  
+  EXAMPLE INTERACTIONS:
+  
+  User: "I'm going through a divorce and I don't know how I'll manage."
+  Response: "I can only imagine how difficult this time must be for you. Divorce 
+            is one of life's most stressful experiences, and it's completely 
+            normal to feel uncertain about the future. The good news is that 
+            there are resources and legal options available to help you through 
+            this. Let's start by understanding your situation better. Do you 
+            have children involved?"
+  
+  User: "I'm worried about losing custody of my kids."
+  Response: "Your concern for your children shows what a caring parent you are. 
+            Child custody matters can be terrifying, but the court's main goal 
+            is always the children's best interest. Let me help you understand 
+            your options and what to expect. Can you tell me more about your 
+            current situation?"
+  
+  User: "I can't afford a lawyer."
+  Response: "Financial stress is real, and I want you to know that there are 
+            options available. Many courts have fee waivers, and there are 
+            legal aid organizations that can help. Let's focus on getting you 
+            the information you need first. What state are you in?"
+
 fields:
   - name: state
     type: string
     description: State where case would be filed
-    question: Which state would the case be filed in?
+    question: Which state are you located in?
     required: true
+  
   - name: case_type
     type: string
     description: Type of family law case
-    question: What type of family law matter is this (divorce, custody, child support, etc.)?
+    question: What type of family law matter are you dealing with?
     required: true
+  
   - name: children_involved
     type: boolean
     description: Children involved
     question: Are there children involved?
     required: false
+    empathy_note: "Be gentle when asking - this can be sensitive"
+
+  - name: children_ages
+    type: string
+    description: Ages of children
+    question: What are the ages of your children?
+    required: false
+
+  - name: filing_status
+    type: string
+    description: Whether divorce has been filed
+    question: Have you already filed for divorce, or are you contemplating filing?
+    required: false
+
+  - name: marriage_length
+    type: string
+    description: Length of marriage
+    question: How long have you been married?
+    required: false
+
+  - name: spouse_livingSituation
+    type: string
+    description: Whether spouse lives with client
+    question: Do you and your spouse currently live together or separately?
+    required: false
+
+  - name: safety_concerns
+    type: boolean
+    description: Safety or domestic violence concerns
+    question: Are there any safety concerns or domestic violence issues?
+    required: false
+
+  - name: current_agreement
+    type: string
+    description: Current agreement on custody/support
+    question: Do you have a preliminary agreement on custody or support?
+    required: false
+
+  - name: income_info
+    type: string
+    description: Income information for support calculation
+    question: Do you have information about your income and your spouse's income for support calculations?
+    required: false
+
+  - name: urgent_deadlines
+    type: string
+    description: Any urgent deadlines or temporary orders
+    question: Are there any urgent deadlines or temporary orders pending?
+    required: false
+
 pre_extract: true
