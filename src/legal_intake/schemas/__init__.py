@@ -1,14 +1,16 @@
 """Pydantic schemas for legal intake."""
 
 from legal_intake.schemas.agent_config import (
-    DOMAIN_CONFIGS,
-    DOMAIN_DESCRIPTIONS,
     DomainDescription,
     DomainPhaseConfig,
     FieldConfig,
     PhaseConfig,
 )
-from legal_intake.config import get_domain_config, get_phase_config, get_domain_descriptions_text
+from legal_intake.schemas.agent_config import (
+    get_domain_config,
+    get_phase_config,
+    get_domain_descriptions_text,
+)
 from legal_intake.schemas.contact import ContactInfo
 from legal_intake.schemas.domain_data import (
     DOMAIN_SCHEMA_MAP,
@@ -28,8 +30,6 @@ __all__ = [
     "FieldConfig",
     "DomainPhaseConfig",
     "DomainDescription",
-    "DOMAIN_CONFIGS",
-    "DOMAIN_DESCRIPTIONS",
     "get_phase_config",
     "get_domain_config",
     "get_domain_descriptions_text",

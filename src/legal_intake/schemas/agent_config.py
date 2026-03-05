@@ -799,32 +799,102 @@ Respond with ONLY the domain name (e.g., "landlord_tenant"), nothing else.
 
 def get_domain_descriptions_text() -> str:
     """Get formatted domain descriptions for LLM classification prompt."""
-    lines = []
-    for domain in DOMAIN_DESCRIPTIONS.values():
-        lines.append(f"- {domain.name}: {domain.summary}")
-    return "\n".join(lines)
+    try:
+        from legal_intake.config import get_all_domain_summaries
+
+        return get_all_domain_summaries()
+    except Exception:
+        return ""
 
 
 def get_phase_config(phase: str) -> PhaseConfig | None:
-    """Get configuration for a phase."""
-    return LEGAL_INTAKE_CONFIG.get(phase)
+    """Get configuration for a phase (delegates to YAML)."""
+    try:
+        from legal_intake.config import get_phase_config as yaml_get_phase_config
+
+        yaml_config = yaml_get_phase_config(phase)
+        if yaml_config:
+            return PhaseConfig(
+                name=yaml_config.name or phase,
+                system_prompt=yaml_config.system_prompt,
+                fields=[
+                    FieldConfig(
+                        name=f.name,
+                        description=f.description,
+                        question=f.question,
+                        required=f.required,
+                        type=f.type,
+                        enum_values=f.enum_values,
+                        extraction_hint=f.extraction_hint,
+                    )
+                    for f in yaml_config.fields
+                ],
+                confirmation_prompt=yaml_config.confirmation_prompt
+                or "Please review the information above.",
+                revision_prompt=yaml_config.revision_prompt or "What would you like to revise?",
+            )
+    except Exception:
+        pass
+    return None
 
 
 def get_domain_config(domain: str) -> DomainPhaseConfig | None:
-    """Get configuration for a domain-specific phase."""
-    return DOMAIN_CONFIGS.get(domain)
+    """Get configuration for a domain-specific phase (delegates to YAML)."""
+    try:
+        from legal_intake.config import get_domain_config as yaml_get_domain_config
+
+        yaml_config = yaml_get_domain_config(domain)
+        if yaml_config:
+            return DomainPhaseConfig(
+                domain=yaml_config.domain or domain,
+                system_prompt=yaml_config.system_prompt,
+                fields=[
+                    FieldConfig(
+                        name=f.name,
+                        description=f.description,
+                        question=f.question,
+                        required=f.required,
+                        type=f.type,
+                        enum_values=f.enum_values,
+                        extraction_hint=f.extraction_hint,
+                    )
+                    for f in yaml_config.fields
+                ],
+                pre_extract=yaml_config.pre_extract,
+            )
+    except Exception:
+        pass
+    return None
 
 
 def get_domain_description(domain: str) -> DomainDescription | None:
-    """Get description for a domain."""
-    return DOMAIN_DESCRIPTIONS.get(domain)
+    """Get description for a domain (delegates to YAML)."""
+    try:
+        from legal_intake.config import get_domain_info
+
+        info = get_domain_info(domain)
+        if info:
+            return DomainDescription(
+                name=info.name,
+                display_name=info.display_name,
+                summary=info.summary,
+                keywords=[],
+            )
+    except Exception:
+        pass
+    return None
 
 
 def get_all_domains() -> list[str]:
-    """Get all available domain names."""
-    return list(DOMAIN_DESCRIPTIONS.keys())
+    """Get all available domain names (delegates to YAML)."""
+    try:
+        from legal_intake.config import get_all_domain_names
+
+        return get_all_domain_names()
+    except Exception:
+        return []
 
 
 def register_domain_config(domain: str, config: DomainPhaseConfig) -> None:
-    """Register a new domain configuration."""
-    DOMAIN_CONFIGS[domain] = config
+    """Register a new domain configuration (no-op, using YAML)."""
+    pass
