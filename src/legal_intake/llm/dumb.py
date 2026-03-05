@@ -268,6 +268,18 @@ class DumbLLM(BaseLLM):
 
         if is_negative:
             corrections = self._extract_corrections(user_message, phase, domain)
+            # Filter out corrections that are the same as current values
+            if corrections and current_data:
+                filtered = {}
+                for field, value in corrections.items():
+                    current_value = current_data.get(field)
+                    if (
+                        str(value).lower().strip() != str(current_value).lower().strip()
+                        if current_value
+                        else True
+                    ):
+                        filtered[field] = value
+                corrections = filtered if filtered else None
             return ReviewConfirmationClassification(
                 is_affirmative=False,
                 corrections=corrections if corrections else None,

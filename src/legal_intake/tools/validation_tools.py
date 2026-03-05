@@ -303,12 +303,21 @@ def _sanitize_string_field(value: Any) -> Any:
 
 
 def _sanitize_phone(value: Any) -> str:
-    """Sanitize phone number for storage (convert to E.164 format)."""
+    """Sanitize phone number - keep user's original format."""
+    # Just validate and return original (or stripped)
+    str_value = str(value).strip()
+    # Validate format but don't change the value
     try:
-        parsed = phonenumbers.parse(str(value), "US")
-        return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+        parsed = phonenumbers.parse(str_value, "US")
+        # If we can parse it, it's valid - return original
+        return str_value
     except phonenumbers.NumberParseException:
-        return str(value)
+        # Try adding country code
+        try:
+            parsed = phonenumbers.parse("+1" + str_value, "US")
+            return str_value  # Return original even if it needed country code
+        except:
+            return str_value  # Return whatever user provided
 
 
 def _sanitize_state(value: Any) -> str:

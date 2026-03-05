@@ -54,11 +54,27 @@ class EmploymentLawData(BaseModel):
     still_employed: bool | None = Field(default=None, description="Whether still employed")
 
 
+class AutoInsuranceData(BaseModel):
+    """Data specific to auto insurance cases."""
+
+    state: str = Field(description="State where accident occurred")
+    accident_date: str | None = Field(default=None, description="Date of accident")
+    accident_type: str | None = Field(default=None, description="Type of accident")
+    vehicle_description: str | None = Field(default=None, description="Description of vehicle")
+    other_parties: str | None = Field(default=None, description="Number of other parties")
+    at_fault_insurance: str | None = Field(
+        default=None, description="Insurance status of at-fault party"
+    )
+    injuries_reported: bool | None = Field(default=None, description="Were injuries reported")
+    police_report_filed: bool | None = Field(default=None, description="Police report filed")
+
+
 DOMAIN_SCHEMA_MAP: dict[str, type[BaseModel]] = {
     "landlord_tenant": LandlordTenantData,
     "family_law": FamilyLawData,
     "personal_injury": PersonalInjuryData,
     "employment_law": EmploymentLawData,
+    "auto_insurance": AutoInsuranceData,
 }
 
 

@@ -3,39 +3,46 @@
 from copy import deepcopy
 from typing import Any
 
+from legal_intake.schemas.agent_config import get_domain_config
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
     get_missing_fields_for_phase,
 )
 
-DOMAIN_FIELDS = {
-    "state",
-    "deposit_amount",
-    "move_out_date",
-    "has_written_lease",
-    "has_checklist",
-    "has_photos",
-}
 CONTACT_FIELDS = {"full_name", "email", "phone", "preferred_contact"}
 CLASSIFICATION_FIELDS = {"issue_summary", "legal_domain"}
 
 
-def get_data_key_for_field(field_name: str) -> str:
+def get_data_key_for_field(
+    field_name: str, domain: str | None = None, state: ConversationState | None = None
+) -> str:
     """Get the data key for a field based on which phase it belongs to.
 
     Args:
         field_name: Name of the field
+        domain: Current domain for domain-specific fields
+        state: Current conversation state (used to derive domain if not provided)
 
     Returns:
         Key name for storing field data
     """
-    if field_name in DOMAIN_FIELDS:
-        return "domain_data"
     if field_name in CLASSIFICATION_FIELDS:
         return "issue_data"
     if field_name in CONTACT_FIELDS:
         return "contact_data"
+
+    resolved_domain = domain
+    if not resolved_domain and state:
+        resolved_domain = state.get("issue_data", {}).get("legal_domain")
+
+    if resolved_domain:
+        domain_config = get_domain_config(resolved_domain)
+        if domain_config:
+            domain_field_names = {f.name for f in domain_config.fields}
+            if field_name in domain_field_names:
+                return "domain_data"
+
     return "contact_data"
 
 
@@ -60,6 +67,7 @@ def update_state_field(
     state: ConversationState,
     field_name: str,
     value: Any,
+    domain: str | None = None,
 ) -> ConversationState:
     """Update a field in the conversation state.
 
@@ -69,12 +77,13 @@ def update_state_field(
         state: Current state
         field_name: Field to update
         value: New value
+        domain: Current domain for domain-specific fields
 
     Returns:
         New state with updated field
     """
     new_state = deepcopy(state)
-    data_key = get_data_key_for_field(field_name)
+    data_key = get_data_key_for_field(field_name, domain, new_state)
 
     data = dict(new_state.get(data_key, {}))
     data[field_name] = value

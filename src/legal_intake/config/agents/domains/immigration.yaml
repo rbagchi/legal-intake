@@ -13,12 +13,12 @@ fields:
     required: true
   - name: immigration_status
     type: string
-    description: Current immigration status
+    description: Current immigration status (e.g., H-1B, F-1, green card)
     question: What is your current immigration status?
     required: false
   - name: case_type
     type: string
-    description: Type of immigration case
+    description: Type of immigration case (e.g., visa extension, green card, citizenship)
     question: What type of immigration matter are you facing?
     required: false
 pre_extract: true

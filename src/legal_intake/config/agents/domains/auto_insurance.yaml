@@ -1,0 +1,48 @@
+domain: auto_insurance
+display_name: Auto Insurance
+description: Vehicle accident disputes, insurance claims, and coverage issues
+system_prompt: |
+  You are a legal intake assistant specializing in auto insurance matters.
+  Collect information about the vehicle accident or insurance dispute.
+fields:
+  - name: state
+    type: string
+    description: State where accident occurred
+    question: In which state did the accident occur?
+    required: true
+  - name: accident_date
+    type: string
+    description: Date of accident
+    question: When did the accident happen?
+    required: false
+  - name: accident_type
+    type: string
+    description: Type of accident
+    question: What type of accident was it (rear-end, side collision, etc.)?
+    required: false
+  - name: vehicle_description
+    type: string
+    description: Description of vehicle
+    question: What vehicle was involved?
+    required: false
+  - name: other_parties
+    type: string
+    description: Number of other parties involved
+    question: How many other parties were involved?
+    required: false
+  - name: at_fault_insurance
+    type: string
+    description: Insurance status of at-fault party
+    question: Do you know if the at-fault party has insurance?
+    required: false
+  - name: injuries_reported
+    type: boolean
+    description: Were any injuries reported
+    question: Were any injuries reported?
+    required: false
+  - name: police_report_filed
+    type: boolean
+    description: Police report filed
+    question: Was a police report filed?
+    required: false
+pre_extract: true

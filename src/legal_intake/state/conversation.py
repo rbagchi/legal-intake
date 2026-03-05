@@ -9,9 +9,10 @@ from typing import Annotated, Any
 from langgraph.graph import add_messages
 from typing_extensions import TypedDict
 
+from legal_intake.schemas.agent_config import get_domain_config
+
 CONTACT_REQUIRED = ["full_name", "email", "phone", "preferred_contact"]
 CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain"]
-LANDLORD_TENANT_REQUIRED = ["state", "deposit_amount"]
 
 PHASE_WEIGHTS = {
     "contact": 25,
@@ -90,9 +91,13 @@ def _get_domain_missing(state: ConversationState) -> list[str]:
     """Get missing domain-specific fields."""
     domain_data = state.get("domain_data", {})
     domain = state.get("issue_data", {}).get("legal_domain", "")
-    if domain == "landlord_tenant":
-        return [f for f in LANDLORD_TENANT_REQUIRED if f not in domain_data]
-    return []
+
+    domain_config = get_domain_config(domain)
+    if not domain_config:
+        raise ValueError(f"No domain config found for domain: {domain}")
+
+    required_fields = [f.name for f in domain_config.fields if f.required]
+    return [f for f in required_fields if f not in domain_data]
 
 
 def get_missing_fields_for_phase(state: ConversationState) -> list[str]:
@@ -127,7 +132,20 @@ def calculate_completion_percent(state: ConversationState) -> float:
 
     missing = get_missing_fields_for_phase(state)
     phase_weight = PHASE_WEIGHTS.get(phase.value, 25)
-    total = len(missing) + len(state.get("contact_data", {})) if phase == AgentPhase.CONTACT else 3
+
+    if phase == AgentPhase.CONTACT:
+        total = len(missing) + len(state.get("contact_data", {}))
+    else:
+        domain = state.get("issue_data", {}).get("legal_domain")
+        if domain:
+            domain_config = get_domain_config(domain)
+            if domain_config:
+                total = len(domain_config.fields)
+            else:
+                total = max(len(missing), 1)
+        else:
+            total = max(len(missing), 1)
+
     filled = total - len(missing) if total > 0 else 0
     progress = (filled / total * phase_weight) if total > 0 else 0
 

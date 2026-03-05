@@ -319,7 +319,7 @@ class ReActInterviewAgent(BaseAgent):
         data_key = DATA_KEYS.get(phase, "")
         current_data = state.get(data_key, {})
 
-        domain = state.get("legal_domain")
+        domain = state.get("issue_data", {}).get("legal_domain")
 
         classification = await self.llm.classify_review_response(
             user_message=user_message,
@@ -354,8 +354,9 @@ class ReActInterviewAgent(BaseAgent):
                 reviewed.remove(phase.value)
             state["reviewed_phases"] = reviewed
 
+            domain = state.get("issue_data", {}).get("legal_domain")
             for field_name, value in classification.corrections.items():
-                result = extract_and_store(state, field_name, value)
+                result = extract_and_store(state, field_name, value, domain)
                 if result["success"]:
                     state = result["new_state"]
                     self._add_reasoning(

@@ -18,6 +18,7 @@ import instructor
 from litellm.router import Router
 from pydantic import BaseModel, Field
 
+from legal_intake.config import get_all_domain_descriptions
 from legal_intake.config.agents import get_domain_agent as get_yaml_domain_agent
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
@@ -29,23 +30,21 @@ logger = logging.getLogger(__name__)
 
 _instance: "LLMFacade | None" = None
 
-VALID_DOMAINS = [
-    "landlord_tenant",
-    "family_law",
-    "personal_injury",
-    "employment_law",
-    "contract_law",
-    "consumer_legal",
-    "immigration",
-    "criminal_defense",
-]
+
+def get_default_domain() -> str:
+    """Get default domain from config."""
+    domains = get_all_domain_descriptions()
+    return list(domains.keys())[0] if domains else "personal_injury"
 
 
 def normalize_domain(domain: str | None) -> str | None:
     if not domain:
         return None
+    from legal_intake.config import get_all_domain_descriptions
+
+    valid_domains = get_all_domain_descriptions()
     domain_lower = domain.lower().strip()
-    if domain_lower in VALID_DOMAINS:
+    if domain_lower in valid_domains:
         return domain_lower
     mappings = {
         "landlord-tenant": "landlord_tenant",
@@ -79,27 +78,16 @@ class IssueExtraction(BaseModel):
     issue_summary: str | None = Field(default=None, description="A concise 1-2 sentence summary")
     legal_domain: str | None = Field(
         default=None,
-        description=f"Legal domain - MUST be one of: {', '.join(VALID_DOMAINS)}",
+        description="Legal domain (e.g., landlord_tenant, personal_injury, etc.)",
     )
 
 
 class DomainExtraction(BaseModel):
-    model_config = {"extra": "forbid"}
+    """Base extraction model - fields dynamically populated from config."""
 
-    state: str | None = Field(
-        default=None, description="US state where property/incident is located"
-    )
-    deposit_amount: str | None = Field(default=None, description="Security deposit amount")
-    has_written_lease: bool | None = Field(
-        default=None, description="Whether there is a written lease"
-    )
-    has_photos: bool | None = Field(default=None, description="Whether user has photos")
-    has_checklist: bool | None = Field(
-        default=None, description="Whether user has move-in checklist"
-    )
-    move_out_date: str | None = Field(
-        default=None, description="Move-out date or time since moved out"
-    )
+    model_config = {"extra": "allow"}
+
+    state: str | None = Field(default=None, description="US state where incident/case is located")
 
 
 class ReviewResponseModel(BaseModel):
@@ -257,7 +245,9 @@ class LLMFacade(BaseLLM):
             f"Respond with ONLY the domain name."
         )
         response = await self.generate(prompt)
-        return normalize_domain(response.content.strip()) or "landlord_tenant"
+        domains = get_all_domain_descriptions()
+        default_domain = list(domains.keys())[0] if domains else "personal_injury"
+        return normalize_domain(response.content.strip()) or default_domain
 
     async def extract_fields(
         self,
@@ -287,13 +277,13 @@ class LLMFacade(BaseLLM):
             schema = config.build_schema()  # type: ignore[union-attr]
             system_msg = config.system_prompt  # type: ignore[union-attr]
         elif phase == "domain":
-            domain_key = domain or "landlord_tenant"
+            domain_key = domain or get_default_domain()
             config = get_domain_config(domain_key)
             if config:
                 schema = config.build_schema()
                 system_msg = config.system_prompt
             else:
-                schema = ContactExtraction
+                schema = DomainExtraction
                 system_msg = "Extract domain-specific information about the user's legal situation."
         else:
             schema = ContactExtraction
@@ -362,8 +352,8 @@ RULES:
 Examples:
 - "Yes, that's right, except my name is John not Jon" 
   → is_affirmative=False, corrections={{"full_name": "John"}}
-- "Perfect! But the deposit was $1,500 not $3,000" 
-  → is_affirmative=False, corrections={{"deposit_amount": "$1,500"}}
+- "Perfect! But the amount was $1,500 not $3,000" 
+  → is_affirmative=False, corrections={{"amount": "$1,500"}}
 - "That looks good, but thanks!" 
   → is_affirmative=True
 - "Actually yes, that's correct"
@@ -390,6 +380,34 @@ Examples:
                 f"[LiteLLM #{call_id}] classify_review success: affirmative={result.is_affirmative}"
             )
 
+            # Post-process: if corrections detected, compare with current values
+            # If correction value equals current value, treat as affirmative
+            if result.corrections and current_data:
+                filtered_corrections = {}
+                for field, value in result.corrections.items():
+                    current_value = current_data.get(field)
+                    new_str = str(value).lower().strip()
+                    current_str = str(current_value).lower().strip() if current_value else ""
+
+                    # Normalize for phone-like fields (remove common formatting)
+                    if field in ["phone", "mobile", "tel"] or "phone" in field.lower():
+                        # Extract only digits
+                        new_digits = "".join(c for c in new_str if c.isdigit())
+                        current_digits = "".join(c for c in current_str if c.isdigit())
+                        # If digits match (possibly with 1 prefix), treat as same
+                        if new_digits == current_digits or new_digits == current_digits[-10:]:
+                            logger.info(
+                                f"[LiteLLM #{call_id}] ignoring correction for {field}: same phone number"
+                            )
+                            continue
+
+                    if new_str != current_str:
+                        filtered_corrections[field] = value
+
+                result.corrections = filtered_corrections if filtered_corrections else None
+                if result.corrections is None:
+                    result.is_affirmative = True
+
             return ReviewConfirmationClassification(
                 is_affirmative=result.is_affirmative,
                 corrections=result.corrections,
@@ -415,7 +433,7 @@ Examples:
                 return [f.name for f in config.fields]
             return ["issue_summary", "legal_domain"]
         if phase == "domain":
-            domain = domain or "landlord_tenant"
+            domain = domain or get_default_domain()
             config = get_domain_config(domain)
             if config:
                 return [f.name for f in config.fields]
@@ -432,10 +450,11 @@ Examples:
             if classification_config:
                 all_fields.extend([f.name for f in classification_config.fields])
             domain_config = None
+            domain = domain or get_default_domain()
             if domain:
                 domain_config = get_domain_config(domain)
             if not domain_config:
-                domain_config = get_yaml_domain_agent(domain or "landlord_tenant")
+                domain_config = get_yaml_domain_agent(domain)
             if domain_config:
                 all_fields.extend([f.name for f in domain_config.fields])
             return all_fields

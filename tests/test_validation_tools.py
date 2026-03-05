@@ -232,7 +232,7 @@ class TestSanitizeFieldValue:
     def test_sanitize_phone(self):
         """Test phone sanitization."""
         result = sanitize_field_value("phone", "(123) 456-7890")
-        assert result == "+11234567890"
+        assert result == "(123) 456-7890"
 
     def test_sanitize_phone_with_plus(self):
         """Test phone with plus."""

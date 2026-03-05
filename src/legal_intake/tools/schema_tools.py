@@ -18,7 +18,6 @@ from legal_intake.schemas.agent_config import (
 from legal_intake.state.conversation import (
     CLASSIFICATION_REQUIRED,
     CONTACT_REQUIRED,
-    LANDLORD_TENANT_REQUIRED,
     AgentPhase,
     ConversationState,
 )
@@ -39,12 +38,10 @@ def get_required_fields(phase: str, domain: str | None = None) -> list[str]:
     if phase == "classification":
         return CLASSIFICATION_REQUIRED.copy()
     if phase == "domain" and domain:
-        if domain == "landlord_tenant":
-            return LANDLORD_TENANT_REQUIRED.copy()
         config = get_domain_config(domain)
-        if config:
-            return [f.name for f in config.fields if f.required]
-        return []
+        if not config:
+            raise ValueError(f"No domain config found for domain: {domain}")
+        return [f.name for f in config.fields if f.required]
     return []
 
 

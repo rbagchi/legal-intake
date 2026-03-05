@@ -143,7 +143,7 @@ LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
             "IMPORTANT: Extract exactly these fields: issue_summary (1-2 sentence summary) "
             "and legal_domain (MUST be one of: landlord_tenant, family_law, personal_injury, "
             "employment_law, contract_law, consumer_legal, immigration, criminal_defense, "
-            "product_liability, insurance). For landlord/tenant issues, use 'landlord_tenant'."
+            "product_liability, insurance, auto_insurance). For landlord/tenant issues, use 'landlord_tenant'."
         ),
         fields=[
             FieldConfig(
@@ -172,6 +172,7 @@ LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
                     "criminal_defense",
                     "product_liability",
                     "insurance",
+                    "auto_insurance",
                 ],
             ),
             FieldConfig(
@@ -331,6 +332,290 @@ DOMAIN_CONFIGS: dict[str, DomainPhaseConfig] = {
         ],
         pre_extract=True,
     ),
+    "auto_insurance": DomainPhaseConfig(
+        domain="auto_insurance",
+        system_prompt=(
+            "You are a legal intake assistant specializing in auto insurance matters. "
+            "Collect information about the vehicle accident or insurance dispute."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State where accident occurred",
+                question="In which state did the accident occur?",
+                required=True,
+            ),
+            FieldConfig(
+                name="accident_date",
+                description="Date of accident",
+                question="When did the accident happen?",
+                required=False,
+            ),
+            FieldConfig(
+                name="accident_type",
+                description="Type of accident",
+                question="What type of accident was it?",
+                required=False,
+            ),
+            FieldConfig(
+                name="vehicle_description",
+                description="Description of vehicle",
+                question="What vehicle was involved?",
+                required=False,
+            ),
+            FieldConfig(
+                name="other_parties",
+                description="Number of other parties involved",
+                question="How many other parties were involved?",
+                required=False,
+            ),
+            FieldConfig(
+                name="at_fault_insurance",
+                description="Insurance status of at-fault party",
+                question="Do you know if the at-fault party has insurance?",
+                required=False,
+            ),
+            FieldConfig(
+                name="injuries_reported",
+                description="Were any injuries reported",
+                question="Were any injuries reported?",
+                required=False,
+                type="bool",
+            ),
+            FieldConfig(
+                name="police_report_filed",
+                description="Police report filed",
+                question="Was a police report filed?",
+                required=False,
+                type="bool",
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "insurance": DomainPhaseConfig(
+        domain="insurance",
+        system_prompt=(
+            "You are a legal intake assistant specializing in insurance disputes. "
+            "Collect information about the insurance claim issue."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State for jurisdiction",
+                question="In which state is this insurance dispute?",
+                required=True,
+            ),
+            FieldConfig(
+                name="claim_type",
+                description="Type of insurance claim",
+                question="What type of insurance claim is involved?",
+                required=False,
+            ),
+            FieldConfig(
+                name="policy_type",
+                description="Type of policy",
+                question="What type of insurance policy do you have?",
+                required=False,
+            ),
+            FieldConfig(
+                name="denial_reason",
+                description="Reason for denial",
+                question="What reason was given for the denial?",
+                required=False,
+            ),
+            FieldConfig(
+                name="claim_amount",
+                description="Amount of claim",
+                question="What is the amount of your claim?",
+                required=False,
+                type="float",
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "contract_law": DomainPhaseConfig(
+        domain="contract_law",
+        system_prompt=(
+            "You are a legal intake assistant specializing in contract law matters. "
+            "Collect information about the contract dispute."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State governing the contract",
+                question="Which state's laws govern this contract?",
+                required=True,
+            ),
+            FieldConfig(
+                name="contract_type",
+                description="Type of contract",
+                question="What type of contract is involved?",
+                required=True,
+            ),
+            FieldConfig(
+                name="parties_involved",
+                description="Parties to the contract",
+                question="Who are the parties involved in this contract?",
+                required=False,
+            ),
+            FieldConfig(
+                name="has_written_contract",
+                description="Written contract exists",
+                question="Do you have a written contract?",
+                required=False,
+                type="bool",
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "consumer_legal": DomainPhaseConfig(
+        domain="consumer_legal",
+        system_prompt=(
+            "You are a legal intake assistant specializing in consumer legal matters. "
+            "Collect information about the consumer dispute."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State where transaction occurred",
+                question="Which state did the transaction occur in?",
+                required=True,
+            ),
+            FieldConfig(
+                name="vendor_name",
+                description="Name of contractor/vendor",
+                question="What is the name of the contractor or vendor?",
+                required=False,
+            ),
+            FieldConfig(
+                name="service_type",
+                description="Type of service or product",
+                question="What type of service or product was involved?",
+                required=False,
+            ),
+            FieldConfig(
+                name="amount_paid",
+                description="Amount paid",
+                question="How much have you paid?",
+                required=False,
+                type="float",
+            ),
+            FieldConfig(
+                name="has_contract",
+                description="Written contract exists",
+                question="Do you have a written contract?",
+                required=False,
+                type="bool",
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "immigration": DomainPhaseConfig(
+        domain="immigration",
+        system_prompt=(
+            "You are a legal intake assistant specializing in immigration matters. "
+            "Collect information about the immigration case. "
+            "Be sensitive and professional given the personal nature of these cases."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="Current state of residence",
+                question="What state do you currently reside in?",
+                required=True,
+            ),
+            FieldConfig(
+                name="immigration_status",
+                description="Current immigration status",
+                question="What is your current immigration status?",
+                required=False,
+            ),
+            FieldConfig(
+                name="case_type",
+                description="Type of immigration case",
+                question="What type of immigration matter are you facing?",
+                required=False,
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "criminal_defense": DomainPhaseConfig(
+        domain="criminal_defense",
+        system_prompt=(
+            "You are a legal intake assistant specializing in criminal defense matters. "
+            "Collect information about the criminal case. "
+            "Be sensitive and professional given the serious nature of these cases."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State where charges were filed",
+                question="In which state were the charges filed?",
+                required=True,
+            ),
+            FieldConfig(
+                name="charges",
+                description="Type of charges",
+                question="What type of charges are you facing?",
+                required=False,
+            ),
+            FieldConfig(
+                name="arrest_date",
+                description="Date of arrest",
+                question="When were you arrested?",
+                required=False,
+            ),
+            FieldConfig(
+                name="has_attorney",
+                description="Has attorney",
+                question="Do you already have an attorney?",
+                required=False,
+                type="bool",
+            ),
+        ],
+        pre_extract=True,
+    ),
+    "product_liability": DomainPhaseConfig(
+        domain="product_liability",
+        system_prompt=(
+            "You are a legal intake assistant specializing in product liability matters. "
+            "Collect information about the defective product incident."
+        ),
+        fields=[
+            FieldConfig(
+                name="state",
+                description="State where incident occurred",
+                question="In which state did the incident occur?",
+                required=True,
+            ),
+            FieldConfig(
+                name="product_type",
+                description="Type of product involved",
+                question="What type of product was involved?",
+                required=False,
+            ),
+            FieldConfig(
+                name="defect_type",
+                description="Nature of the defect",
+                question="What was the nature of the defect?",
+                required=False,
+            ),
+            FieldConfig(
+                name="injury_severity",
+                description="Severity of injuries",
+                question="What injuries did you sustain?",
+                required=False,
+            ),
+            FieldConfig(
+                name="has_evidence",
+                description="Has evidence",
+                question="Do you have photos, videos, or documentation of the defect?",
+                required=False,
+                type="bool",
+            ),
+        ],
+        pre_extract=True,
+    ),
 }
 
 
@@ -477,6 +762,24 @@ DOMAIN_DESCRIPTIONS: dict[str, DomainDescription] = {
             "issues, bad faith practices, and policy interpretation."
         ),
         keywords=["insurance", "claim", "coverage", "policy", "denied", "benefits"],
+    ),
+    "auto_insurance": DomainDescription(
+        name="auto_insurance",
+        display_name="Auto Insurance",
+        summary=(
+            "Vehicle accident disputes and insurance claims including coverage issues, "
+            "liability disputes, uninsured motorist claims, and property damage."
+        ),
+        keywords=[
+            "accident",
+            "car",
+            "vehicle",
+            "insurance",
+            "collision",
+            "driver",
+            "claim",
+            "damage",
+        ],
     ),
 }
 

@@ -152,3 +152,39 @@ def reload_configs() -> None:
     _classification_config = None
     _domain_configs = {}
     _interview_prompts = None
+
+
+def _get_config_root() -> Path:
+    """Get the config root directory path."""
+    return Path(__file__).parent
+
+
+def get_domain_description(domain: str) -> dict[str, Any] | None:
+    """Get domain description from domains.yaml."""
+    root = _get_config_root()
+    domains_path = root / "domains.yaml"
+    if not domains_path.exists():
+        return None
+    with open(domains_path) as f:
+        data = yaml.safe_load(f) or {}
+    return data.get("domains", {}).get(domain)
+
+
+def get_all_domain_descriptions() -> dict[str, dict[str, Any]]:
+    """Get all domain descriptions from domains.yaml."""
+    root = _get_config_root()
+    domains_path = root / "domains.yaml"
+    if not domains_path.exists():
+        return {}
+    with open(domains_path) as f:
+        data = yaml.safe_load(f) or {}
+    return data.get("domains", {})
+
+
+def get_domain_descriptions_text() -> str:
+    """Get formatted domain descriptions for LLM classification prompt."""
+    domains = get_all_domain_descriptions()
+    lines = []
+    for name, desc in domains.items():
+        lines.append(f"- {name}: {desc.get('summary', '').strip()}")
+    return "\n".join(lines)

@@ -242,3 +242,56 @@ class TestDumbLLMClassifyReviewResponse:
         assert result.is_affirmative is False
         assert result.corrections is not None
         assert result.corrections.get("deposit_amount") == 1500.0
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_sounds_good(self):
+        """Test affirmative response with 'sounds good'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("Sounds good", "contact")
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_looks_good(self):
+        """Test affirmative response with 'looks good'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("That looks good", "contact")
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_simple_yes(self):
+        """Test simple affirmative 'yes'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("yes", "contact")
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_affirmative_just_right(self):
+        """Test affirmative response with 'right'."""
+        llm = DumbLLM()
+        result = await llm.classify_review_response("Right, that matches", "contact")
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_buggy_actually_affirmative(self):
+        """Test that 'actually' should not override clear affirmative responses.
+
+        This test exposes the bug: responses like 'Actually yes, that's correct'
+        are incorrectly classified as negative because 'actually' is in negative_words.
+        """
+        llm = DumbLLM()
+        result = await llm.classify_review_response("Actually yes, that's correct", "contact")
+        # BUG: This currently returns False but should return True
+        # The word 'actually' appears in a positive context here
+        assert result.is_affirmative is True
+
+    @pytest.mark.asyncio
+    async def test_classify_buggy_but_positive(self):
+        """Test that 'but' should not override clear affirmative responses.
+
+        This test exposes the bug: 'That looks good, but thanks!' should be affirmative.
+        """
+        llm = DumbLLM()
+        result = await llm.classify_review_response("That looks good, but thanks!", "contact")
+        # BUG: Currently returns False but should return True
+        # The 'but' here is not indicating a correction
+        assert result.is_affirmative is True

@@ -1,0 +1,152 @@
+domains:
+  landlord_tenant:
+    name: landlord_tenant
+    display_name: Landlord/Tenant
+    summary: |
+      Disputes between landlords and tenants including security deposits,
+      evictions, lease agreements, repairs, rent issues, and housing conditions.
+    keywords:
+      - landlord
+      - tenant
+      - lease
+      - eviction
+      - security deposit
+      - rent
+      - apartment
+
+  family_law:
+    name: family_law
+    display_name: Family Law
+    summary: |
+      Legal matters involving family relationships including divorce,
+      child custody, child support, alimony, adoption, and guardianship.
+    keywords:
+      - divorce
+      - custody
+      - child support
+      - alimony
+      - marriage
+      - family
+
+  personal_injury:
+    name: personal_injury
+    display_name: Personal Injury
+    summary: |
+      Cases involving physical or psychological injury caused by another's
+      negligence, including accidents, slips/falls, medical malpractice,
+      and workplace injuries.
+    keywords:
+      - injury
+      - accident
+      - slip
+      - fall
+      - negligence
+      - hurt
+      - injured
+
+  employment_law:
+    name: employment_law
+    display_name: Employment Law
+    summary: |
+      Workplace legal issues including wage disputes, wrongful termination,
+      discrimination, harassment, overtime pay, and employment contracts.
+    keywords:
+      - employment
+      - wage
+      - salary
+      - termination
+      - discrimination
+      - overtime
+      - employee
+
+  contract_law:
+    name: contract_law
+    display_name: Contract Law
+    summary: |
+      Disputes arising from written or verbal agreements, including breach
+      of contract, contract formation, and enforcement of contractual obligations.
+    keywords:
+      - contract
+      - agreement
+      - breach
+      - obligation
+      - terms
+      - signed
+
+  consumer_legal:
+    name: consumer_legal
+    display_name: Consumer Legal
+    summary: |
+      Legal protection for consumers including fraud, defective products,
+      false advertising, contractor disputes, and consumer rights violations.
+    keywords:
+      - consumer
+      - refund
+      - warranty
+      - scam
+      - fraud
+      - contractor
+
+  immigration:
+    name: immigration
+    display_name: Immigration
+    summary: |
+      Legal matters related to entering, staying, or working in a country
+      including visas, citizenship, green cards, asylum, and deportation defense.
+    keywords:
+      - immigration
+      - visa
+      - citizenship
+      - deportation
+      - green card
+      - asylum
+
+  criminal_defense:
+    name: criminal_defense
+    display_name: Criminal Defense
+    summary: |
+      Defense against criminal charges including felonies, misdemeanors,
+      DUI, drug charges, and other criminal matters.
+    keywords:
+      - criminal
+      - arrest
+      - charges
+      - defense
+      - crime
+      - felony
+      - police
+
+  product_liability:
+    name: product_liability
+    display_name: Product Liability
+    summary: |
+      Cases involving injuries or damages caused by defective or dangerous
+      products, manufacturing defects, and failure to warn.
+    keywords:
+      - product liability
+      - defective
+      - malfunction
+      - recall
+      - dangerous product
+
+  insurance:
+    name: insurance
+    display_name: Insurance
+    summary: |
+      Disputes with insurance companies including claim denials, coverage
+      issues, bad faith practices, and policy interpretation.
+    keywords:
+      - insurance
+      - claim
+      - coverage
+      - policy
+      - denied
+      - benefits
+
+  auto_insurance:
+    name: auto_insurance
+    display_name: Auto Insurance
+    summary: |
+      Vehicle accident disputes and insurance claims including coverage issues,
+      liability disputes, uninsured motorist claims, and property damage.
+    keywords: []

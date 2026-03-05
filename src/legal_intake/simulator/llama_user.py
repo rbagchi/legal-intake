@@ -30,7 +30,10 @@ PERSONALITY_PROMPTS: dict[PersonalityType, str] = {
 - Ask clarifying questions when needed
 - Stay focused on the legal matter
 - Are cooperative and polite
-- Understand basic legal concepts related to your issue""",
+- Understand basic legal concepts related to your issue
+- When asked "Is this correct?", confirm or provide corrections clearly
+- If something is correct, say "Yes, that's correct" or "That looks good"
+- If something needs correction, say "No, actually..." and provide the correct info""",
     PersonalityType.CONFUSED: """You are a confused user who doesn't
 understand the legal process. You:
 - Often give incomplete or vague answers
@@ -237,16 +240,17 @@ IMPORTANT RULES:
         messages: list[dict[str, str]] = [
             {"role": "system", "content": self._build_system_prompt()}
         ]
+        # Add conversation history with correct roles
         for msg in self.conversation_history:
             messages.append(msg)
-        messages.append({"role": "user", "content": f"Assistant: {agent_message}"})
+        # Add agent message as user role (user is responding to assistant)
+        messages.append({"role": "user", "content": agent_message})
 
         try:
             user_response = await self._call_llm(messages, temperature=0.8)
-            self.conversation_history.append(
-                {"role": "user", "content": f"Assistant: {agent_message}"}
-            )
-            self.conversation_history.append({"role": "assistant", "content": user_response})
+            # Add to history: agent message as assistant, user response as user
+            self.conversation_history.append({"role": "assistant", "content": agent_message})
+            self.conversation_history.append({"role": "user", "content": user_response})
             return user_response
         except Exception as e:
             logger.error(f"[LlamaUser] Error: {e}")

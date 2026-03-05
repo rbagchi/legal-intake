@@ -14,10 +14,10 @@ from langgraph.graph.state import CompiledStateGraph
 from legal_intake.agents.base import AgentConfig, AgentResponse
 from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.llm.base import BaseLLM
+from legal_intake.schemas.agent_config import get_domain_config
 from legal_intake.state.conversation import (
     CLASSIFICATION_REQUIRED,
     CONTACT_REQUIRED,
-    LANDLORD_TENANT_REQUIRED,
     AgentPhase,
     ConversationState,
     create_initial_state,
@@ -40,9 +40,13 @@ def _get_missing_domain(state: ConversationState) -> list[str]:
     """Get missing domain-specific fields."""
     domain_data = state.get("domain_data", {})
     domain = state.get("issue_data", {}).get("legal_domain", "")
-    if domain == "landlord_tenant":
-        return [f for f in LANDLORD_TENANT_REQUIRED if f not in domain_data]
-    return []
+
+    domain_config = get_domain_config(domain)
+    if not domain_config:
+        raise ValueError(f"No domain config found for domain: {domain}")
+
+    required_fields = [f.name for f in domain_config.fields if f.required]
+    return [f for f in required_fields if f not in domain_data]
 
 
 def _get_missing_for_phase(state: ConversationState, phase: AgentPhase) -> list[str]:

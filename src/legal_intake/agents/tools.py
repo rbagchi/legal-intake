@@ -3,7 +3,7 @@
 from typing import Any
 
 from legal_intake.agents.state_manager import update_state_field
-from legal_intake.schemas.agent_config import get_domain_description
+from legal_intake.schemas.agent_config import get_domain_config, get_domain_description
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -99,10 +99,41 @@ def validate_field(
     }
 
 
+def normalize_field_name(field_name: str, domain: str | None = None) -> str:
+    """Normalize field name by stripping common prefixes.
+
+    Args:
+        field_name: Raw field name from LLM
+        domain: Current domain for domain-specific fields
+
+    Returns:
+        Normalized field name
+    """
+    normalized = field_name
+
+    prefixes_to_strip = ("current_", "your_", "my_")
+    for prefix in prefixes_to_strip:
+        if normalized.startswith(prefix):
+            normalized = normalized[len(prefix) :]
+
+    if domain:
+        domain_config = get_domain_config(domain)
+        if domain_config:
+            domain_field_names = {f.name for f in domain_config.fields}
+            if normalized in domain_field_names:
+                return normalized
+            for field in domain_config.fields:
+                if field.name.replace("_", " ") in field_name.lower().replace("_", " "):
+                    return field.name
+
+    return normalized
+
+
 def extract_and_store(
     state: ConversationState,
     field_name: str,
     value: Any,
+    domain: str | None = None,
 ) -> dict[str, Any]:
     """Extract, validate, and store a field value.
 
@@ -110,11 +141,14 @@ def extract_and_store(
         state: Current conversation state
         field_name: Field to update
         value: Value to store
+        domain: Current domain for domain-specific fields
 
     Returns:
         Dict with 'success' bool, 'error' string, and 'new_state'
     """
-    validation = validate_field(state, field_name, value)
+    normalized_name = normalize_field_name(field_name, domain)
+
+    validation = validate_field(state, normalized_name, value)
 
     if not validation["is_valid"]:
         return {
@@ -124,12 +158,12 @@ def extract_and_store(
             "new_state": state,
         }
 
-    new_state = update_state_field(state, field_name, validation["sanitized_value"])
+    new_state = update_state_field(state, normalized_name, validation["sanitized_value"], domain)
 
     return {
         "success": True,
         "error": "",
-        "field": field_name,
+        "field": normalized_name,
         "new_state": new_state,
     }
 

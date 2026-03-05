@@ -192,7 +192,7 @@ class TestReactTools:
         result = validate_field(state, "phone", "415-555-1234")
 
         assert result["is_valid"] is True
-        assert "+" in result["sanitized_value"]
+        assert result["sanitized_value"] == "415-555-1234"
 
     def test_extract_and_store_success(self):
         state = create_initial_state("test-001")
