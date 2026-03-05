@@ -308,16 +308,14 @@ def _sanitize_phone(value: Any) -> str:
     str_value = str(value).strip()
     # Validate format but don't change the value
     try:
-        parsed = phonenumbers.parse(str_value, "US")
-        # If we can parse it, it's valid - return original
+        phonenumbers.parse(str_value, "US")
         return str_value
     except phonenumbers.NumberParseException:
-        # Try adding country code
         try:
-            parsed = phonenumbers.parse("+1" + str_value, "US")
-            return str_value  # Return original even if it needed country code
-        except:
-            return str_value  # Return whatever user provided
+            phonenumbers.parse("+1" + str_value, "US")
+            return str_value
+        except phonenumbers.NumberParseException:
+            return str_value
 
 
 def _sanitize_state(value: Any) -> str:

@@ -143,7 +143,7 @@ LEGAL_INTAKE_CONFIG: dict[str, PhaseConfig] = {
             "IMPORTANT: Extract exactly these fields: issue_summary (1-2 sentence summary) "
             "and legal_domain (MUST be one of: landlord_tenant, family_law, personal_injury, "
             "employment_law, contract_law, consumer_legal, immigration, criminal_defense, "
-            "product_liability, insurance, auto_insurance). For landlord/tenant issues, use 'landlord_tenant'."
+            "product_liability, insurance, auto_insurance). Use landlord_tenant for landlord."
         ),
         fields=[
             FieldConfig(

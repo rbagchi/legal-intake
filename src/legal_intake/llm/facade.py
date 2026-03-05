@@ -394,10 +394,9 @@ Examples:
                         # Extract only digits
                         new_digits = "".join(c for c in new_str if c.isdigit())
                         current_digits = "".join(c for c in current_str if c.isdigit())
-                        # If digits match (possibly with 1 prefix), treat as same
                         if new_digits == current_digits or new_digits == current_digits[-10:]:
                             logger.info(
-                                f"[LiteLLM #{call_id}] ignoring correction for {field}: same phone number"
+                                f"[LiteLLM #{call_id}] ignoring correction for {field}: same phone"
                             )
                             continue
 

@@ -137,14 +137,8 @@ def calculate_completion_percent(state: ConversationState) -> float:
         total = len(missing) + len(state.get("contact_data", {}))
     else:
         domain = state.get("issue_data", {}).get("legal_domain")
-        if domain:
-            domain_config = get_domain_config(domain)
-            if domain_config:
-                total = len(domain_config.fields)
-            else:
-                total = max(len(missing), 1)
-        else:
-            total = max(len(missing), 1)
+        domain_config = get_domain_config(domain) if domain else None
+        total = len(domain_config.fields) if domain_config else max(len(missing), 1)
 
     filled = total - len(missing) if total > 0 else 0
     progress = (filled / total * phase_weight) if total > 0 else 0
