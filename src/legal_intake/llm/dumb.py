@@ -7,10 +7,9 @@ Real LLM should classify domains intelligently, DumbLLM uses keyword matching.
 import re
 from typing import Any
 
+from legal_intake.config import get_default_domain, get_domain_config
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
-from legal_intake.config import get_domain_config
-from legal_intake.schemas.legal_issue import DOMAIN_KEYWORDS, LegalDomain
 from legal_intake.state.conversation import ConversationState
 
 EMAIL_PATTERN = r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
@@ -33,7 +32,6 @@ BOOL_FIELDS = [
     "has_written_lease",
     "has_checklist",
     "has_photos",
-    "landlord_communicating",
     "children_involved",
     "still_employed",
 ]
@@ -82,15 +80,6 @@ def _extract_boolean(text: str) -> bool | None:
     return None
 
 
-def _extract_domain_from_text(text: str) -> str | None:
-    """Extract legal domain from text using keywords."""
-    text_lower = text.lower()
-    for domain, keywords in DOMAIN_KEYWORDS.items():
-        if any(kw in text_lower for kw in keywords):
-            return domain.value
-    return None
-
-
 class DumbLLM(BaseLLM):
     """Deterministic LLM for testing."""
 
@@ -114,8 +103,7 @@ class DumbLLM(BaseLLM):
         )
 
     async def classify_domain(self, issue_summary: str, domain_descriptions: str) -> str:
-        result = _extract_domain_from_text(issue_summary)
-        return result or LegalDomain.LANDLORD_TENANT.value
+        return get_default_domain()
 
     async def extract_fields(
         self, text: str, fields: list[str], phase: str, domain: str | None = None
@@ -149,7 +137,7 @@ class DumbLLM(BaseLLM):
         if "issue_summary" not in issue_data:
             return "Can you briefly describe your legal issue?"
         if "legal_domain" not in issue_data:
-            domain = issue_data.get("suggested_domain", "landlord_tenant")
+            domain = issue_data.get("suggested_domain", get_default_domain())
             msg = f"Based on your description, this appears to be a {domain} matter."
             return f"{msg} Would you agree?"
         return "Thank you for confirming."
@@ -179,9 +167,7 @@ class DumbLLM(BaseLLM):
         if "issue_summary" in fields and len(text) > 10:
             result["issue_summary"] = text[:500]
         if "legal_domain" in fields:
-            domain = _extract_domain_from_text(text)
-            if domain:
-                result["legal_domain"] = domain
+            result["legal_domain"] = get_default_domain()
         if "domain_confirmed" in fields:
             confirmed = _extract_boolean(text)
             if confirmed is not None:
@@ -311,7 +297,7 @@ class DumbLLM(BaseLLM):
                 text, ["issue_summary", "legal_domain", "domain_confirmed"]
             )
         if phase == "domain":
-            domain = domain or "landlord_tenant"
+            domain = domain or get_default_domain()
             domain_config = get_domain_config(domain)
             if domain_config:
                 fields = [f.name for f in domain_config.fields]

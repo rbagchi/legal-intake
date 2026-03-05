@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, model_validator, create_model
+from pydantic import BaseModel, Field, create_model, model_validator
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +61,8 @@ class AgentConfig(BaseModel):
     @classmethod
     def set_name_from_agent_type(cls, data):
         """Set name from agent_type if not provided."""
-        if isinstance(data, dict):
-            if not data.get("name") and data.get("agent_type"):
-                data["name"] = data["agent_type"]
+        if isinstance(data, dict) and not data.get("name") and data.get("agent_type"):
+            data["name"] = data["agent_type"]
         return data
 
     @property

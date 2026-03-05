@@ -70,7 +70,7 @@ class BaseLLM(ABC):
             domain_descriptions: Available domains with descriptions
 
         Returns:
-            Domain name string (e.g., "landlord_tenant")
+            Domain name string (e.g., "family_law", "personal_injury")
         """
         pass
 

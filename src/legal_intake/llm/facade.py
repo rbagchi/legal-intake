@@ -18,8 +18,7 @@ import instructor
 from litellm.router import Router
 from pydantic import BaseModel, Field
 
-from legal_intake.config import get_all_domain_descriptions
-from legal_intake.config import get_phase_config, get_domain_config
+from legal_intake.config import get_all_domain_descriptions, get_domain_config, get_phase_config
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
@@ -45,19 +44,14 @@ def normalize_domain(domain: str | None) -> str | None:
     domain_lower = domain.lower().strip()
     if domain_lower in valid_domains:
         return domain_lower
-    mappings = {
-        "landlord-tenant": "landlord_tenant",
-        "landlord tenant": "landlord_tenant",
-        "housing": "landlord_tenant",
-        "housing law": "landlord_tenant",
-        "real estate": "landlord_tenant",
-        "family": "family_law",
-        "injury": "personal_injury",
-        "employment": "employment_law",
-        "contract": "contract_law",
-        "consumer": "consumer_legal",
-    }
-    return mappings.get(domain_lower)
+    for valid_domain in valid_domains:
+        domain_info = valid_domains.get(valid_domain, {})
+        display_name = (
+            domain_info.get("display_name", "").lower().replace("/", " ").replace(" ", "")
+        )
+        if display_name and display_name in domain_lower:
+            return valid_domain
+    return None
 
 
 class ContactExtraction(BaseModel):
@@ -77,7 +71,7 @@ class IssueExtraction(BaseModel):
     issue_summary: str | None = Field(default=None, description="A concise 1-2 sentence summary")
     legal_domain: str | None = Field(
         default=None,
-        description="Legal domain (e.g., landlord_tenant, personal_injury, etc.)",
+        description="Legal domain (e.g., family_law, personal_injury)",
     )
 
 

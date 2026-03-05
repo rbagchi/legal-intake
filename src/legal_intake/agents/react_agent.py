@@ -22,13 +22,14 @@ from legal_intake.agents.tools import (
     extract_and_store,
     get_missing_fields,
 )
-from legal_intake.llm.base import BaseLLM
 from legal_intake.config import (
+    get_default_domain,
     get_domain_config,
     get_domain_description,
     get_domain_info,
     get_phase_config,
 )
+from legal_intake.llm.base import BaseLLM
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -51,7 +52,7 @@ def format_data_summary(data: dict, phase: str, domain: str | None = None) -> st
         domain_display = domain_desc.display_name if domain_desc else domain
         return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
     elif phase == "domain":
-        domain = domain or "landlord_tenant"
+        domain = domain or get_default_domain()
         domain_config = get_domain_config(domain)
         if domain_config:
             lines = []
@@ -206,7 +207,7 @@ class ReActInterviewAgent(BaseAgent):
 
         if phase == AgentPhase.DOMAIN:
             issue_data = state.get("issue_data", {})
-            domain = issue_data.get("legal_domain", "landlord_tenant")
+            domain = issue_data.get("legal_domain", get_default_domain())
             summary = format_data_summary(data, phase.value, domain)
         else:
             summary = format_data_summary(data, phase.value)

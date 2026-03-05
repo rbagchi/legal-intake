@@ -1,85 +1,73 @@
 # Legal Intake Agent - Current State
 
-## Status: Milestone 19 - Config-Driven Field Extraction (COMPLETED)
+## Status: Milestone 22 - Domain-Specific Python Code Removal (COMPLETED)
 
 ---
 
 ## Completed Work
 
-### 1. Fixed classify_review Regression ✅
-- **Problem**: `classify_review` returned `affirmative=False` for normal affirmative responses
-- **Root cause**: LLM prompt treated any response with "but", "actually" as corrections
-- **Fix**: Updated prompt in `facade.py` with explicit rules:
-  - If affirmative word comes first, treat as affirmative
-  - Only treat as correction if there's actual data correction after "but/except/actually"
-  - Recognize polite acknowledgments ("but thanks") as affirmative
-- **Also fixed**: `dumb.py` with position-based keyword matching
+### 1. Removed Domain-Specific Python Code from `llm` Package ✅
+- **Problem**: Domain-specific code scattered throughout Python files
+- **Changes**:
+  - Removed `domain_data.py` (90 lines) - domain-specific Pydantic schemas
+  - Removed `LegalDomain` enum and `DOMAIN_KEYWORDS` dict from `legal_issue.py`
+  - Removed legacy config dicts from `agent_config.py` (~700 lines)
+  - Removed domain keyword matching from `dumb.py` - now uses default domain
+  - Removed hardcoded alias mappings from `facade.py` - now generated from YAML
+  - Replaced all `domain or "landlord_tenant"` with `get_default_domain()`
 
-### 2. Fixed Domain-Specific Field Extraction ✅
-- **Problem**: personal_injury domain showed landlord_tenant fields in review
-- **Root cause**: Multiple places hardcoded landlord_tenant fields:
-  - `_get_domain_missing()` in `state/conversation.py`
-  - `_get_missing_domain()` in `pipeline/graph.py`
-  - `get_required_fields()` in `tools/schema_tools.py`
-  - `format_data_summary()` in `agents/react_agent.py`
-  - `get_data_key_for_field()` in `agents/state_manager.py`
-- **Fix**: All functions now dynamically read required fields from domain config
-- **Removed**: Hardcoded `LANDLORD_TENANT_REQUIRED` constant (now raises exception if domain config missing)
+### 2. Removed Hardcoded Defaults ✅
+- All 8 locations with hardcoded "landlord_tenant" defaults now use dynamic `get_default_domain()`
+- Default domain is now the first domain from YAML config
 
-### 3. Fixed Field Storage Routing ✅
-- **Problem**: Domain fields like `move_out_date` were being stored in contact_data
-- **Fix**: `get_data_key_for_field()` now derives domain from state and checks domain config
+### 3. Updated Type Safety ✅
+- Changed `LegalIssue.legal_domain` from `LegalDomain` enum to `str`
+- Updated `validation_tools.py` to use dynamic YAML validation instead of static schemas
+- Updated schema_tools.py with proper type handling
 
-### 4. Fixed Infinite Review Loop (Current Blocker) ✅
-- **Problem**: Agent gets stuck in review loop - corrections not recognized for non-landlord_tenant domains
-- **Root cause**: `_get_valid_fields_for_phase()` hardcoded landlord_tenant fields for domain phase
-- **Fix**:
-  - Added `domain` parameter to `classify_review_response()` in base class
-  - Updated `facade.py` to read fields from domain config based on domain parameter
-  - Updated `dumb.py` to use domain-specific fields
-  - Updated `react_agent.py` to pass domain to classify_review_response
-- **Result**: personal_injury now correctly extracts `incident_date`, `injury_type` fields
+### 4. Cleaned Up Tests ✅
+- Updated test_schemas.py to use string domain values
+- Updated test_dumb_llm.py to test default domain behavior
+- Deleted domain-specific test script (`test_domain_landlord_tenant.py`)
 
 ---
 
-## Config Infrastructure Created
+## Architecture
 
-### YAML Config Files (new)
-- `src/legal_intake/config/agents/contact.yaml` - Contact phase config
-- `src/legal_intake/config/agents/classification.yaml` - Classification phase config  
-- `src/legal_intake/config/agents/interview_prompts.yaml` - Global interview prompts
-- `src/legal_intake/config/agents/domains/*.yaml` - 10 domain configs:
-  - landlord_tenant, personal_injury, family_law, employment_law
-  - contract_law, consumer_legal, immigration, criminal_defense
-  - product_liability, insurance
+### Config Location
+All domain configuration now lives in YAML files:
+- Phase configs: `config/agents/contact.yaml`, `classification.yaml`
+- Domain configs: `config/agents/domains/{domain}.yaml`
+- Domain descriptions: `config/domains.yaml`
 
-### Config Loader (new)
-- `src/legal_intake/config/loader.py` - YAML config loader with caching
-- `src/legal_intake/config/agents/__init__.py` - Module exports
-
----
-
-## Validation Results
-
-| Domain | Personality | Turns | Completion | Issue |
-|--------|-------------|-------|------------|-------|
-| landlord_tenant | informed | 12 | 100% | ✅ Works |
-| personal_injury | informed | TBD | TBD | ✅ Fixed - reads incident_date, injury_type |
+### Key Changes
+- `agent_config.py`: Reduced from 900 to ~200 lines (delegation functions only)
+- `legal_issue.py`: Reduced from 126 to 10 lines (LegalIssue model only)
+- `dumb.py`: Domain classification returns default domain (no keyword matching)
+- `facade.py`: Domain aliases generated dynamically from YAML
 
 ---
 
 ## Test Status
-- All 291 tests pass (1 pre-existing failure in test_llama_user.py - unrelated)
+- 290 tests pass (3 skipped)
 - Lint passes
 - Type check passes
 
 ---
 
+## Adding a New Domain
+1. Create `config/agents/domains/{new_domain}.yaml` with fields
+2. Add summary to domain YAML for classification
+3. That's it - no Python code changes needed
+
+---
+
 ## Notes
 
+- **Domain-specific code location**: Only allowed in `simulator/` package
 - **Models**:
   - Agent (NVIDIA): `nvidia_nim/moonshotai/kimi-k2-instruct`
-  - User (Groq): `groq/meta-llama/llama-4-scout-17b-16e-instruct`
+  - User (NVIDIA): `nvidia_nim/meta/llama-4-scout-17b-16e-instruct`
 
 - **Dev Guidelines**:
   - Use `uv run python` instead of `python`

@@ -7,7 +7,6 @@ from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.schemas import (
     ContactInfo,
     FieldConfig,
-    LegalDomain,
     LegalIntake,
     LegalIssue,
     get_domain_config,
@@ -75,35 +74,36 @@ class TestLegalIssue:
         """Test creating valid legal issue."""
         issue = LegalIssue(
             issue_summary="Landlord withholding deposit",
-            legal_domain=LegalDomain.LANDLORD_TENANT,
+            legal_domain="landlord_tenant",
             domain_confirmed=True,
         )
-        assert issue.legal_domain == LegalDomain.LANDLORD_TENANT
+        assert issue.legal_domain == "landlord_tenant"
         assert issue.domain_confirmed is True
 
-    def test_domain_enum_values(self):
-        """Test all domain enum values are valid."""
+    def test_domain_values(self):
+        """Test all domain values are valid."""
         domains = [
-            LegalDomain.LANDLORD_TENANT,
-            LegalDomain.FAMILY_LAW,
-            LegalDomain.PERSONAL_INJURY,
-            LegalDomain.EMPLOYMENT_LAW,
-            LegalDomain.CONTRACT_LAW,
-            LegalDomain.CONSUMER_LEGAL,
-            LegalDomain.IMMIGRATION,
-            LegalDomain.CRIMINAL_DEFENSE,
-            LegalDomain.PRODUCT_LIABILITY,
-            LegalDomain.INSURANCE,
+            "landlord_tenant",
+            "family_law",
+            "personal_injury",
+            "employment_law",
+            "contract_law",
+            "consumer_legal",
+            "immigration",
+            "criminal_defense",
+            "product_liability",
+            "insurance",
         ]
         assert len(domains) == 10
 
-    def test_invalid_domain(self):
-        """Test that invalid domain raises error."""
-        with pytest.raises(ValidationError):
-            LegalIssue(
-                issue_summary="Test issue",
-                legal_domain="invalid_domain",
-            )
+    def test_valid_domain_any_string(self):
+        """Test that any string is valid for legal_domain."""
+        issue = LegalIssue(
+            issue_summary="Test issue",
+            legal_domain="any_domain_name",
+            domain_confirmed=True,
+        )
+        assert issue.legal_domain == "any_domain_name"
 
 
 class TestLegalIntake:
@@ -137,7 +137,7 @@ class TestLegalIntake:
         )
         issue = LegalIssue(
             issue_summary="Test issue",
-            legal_domain=LegalDomain.LANDLORD_TENANT,
+            legal_domain="landlord_tenant",
             domain_confirmed=True,
         )
         intake = LegalIntake(

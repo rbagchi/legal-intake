@@ -51,45 +51,28 @@ class TestDumbLLMClassifyDomain:
     """Tests for domain classification."""
 
     @pytest.mark.asyncio
-    async def test_classify_landlord_tenant(self):
-        """Test classifying landlord/tenant issue."""
+    async def test_classify_returns_default(self):
+        """Test that classify_domain returns default domain."""
+        from legal_intake.config import get_default_domain
+
         llm = DumbLLM()
         domain = await llm.classify_domain(
             "My landlord won't return my security deposit",
             "domains...",
         )
-        assert domain == "landlord_tenant"
+        assert domain == get_default_domain()
 
     @pytest.mark.asyncio
-    async def test_classify_employment(self):
-        """Test classifying employment issue."""
-        llm = DumbLLM()
-        domain = await llm.classify_domain(
-            "My employer didn't pay my overtime wages",
-            "domains...",
-        )
-        assert domain == "employment_law"
+    async def test_classify_ignores_input(self):
+        """Test that classify_domain ignores input and returns default."""
+        from legal_intake.config import get_default_domain
 
-    @pytest.mark.asyncio
-    async def test_classify_family(self):
-        """Test classifying family law issue."""
         llm = DumbLLM()
         domain = await llm.classify_domain(
             "I want to file for divorce and get custody",
             "domains...",
         )
-        assert domain == "family_law"
-
-    @pytest.mark.asyncio
-    async def test_classify_default(self):
-        """Test default classification for unknown."""
-        llm = DumbLLM()
-        domain = await llm.classify_domain(
-            "Something random with no keywords",
-            "domains...",
-        )
-        # Default is landlord_tenant
-        assert domain == "landlord_tenant"
+        assert domain == get_default_domain()
 
 
 class TestDumbLLMExtractFields:

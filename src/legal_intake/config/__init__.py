@@ -1,5 +1,7 @@
 """Config module for agent configurations."""
 
+from legal_intake.schemas.agent_config import get_default_domain
+
 from .interview_prompts import get_interview_prompts
 from .loader import (
     get_all_domain_descriptions,
@@ -28,4 +30,5 @@ __all__ = [
     "get_domain_info",
     "get_phase_config",
     "get_interview_prompts",
+    "get_default_domain",
 ]

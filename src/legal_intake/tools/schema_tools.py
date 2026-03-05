@@ -8,7 +8,6 @@ Tools that allow agents to query schema metadata:
 
 from typing import Any
 
-from legal_intake.schemas.agent_config import DomainPhaseConfig, FieldConfig, PhaseConfig
 from legal_intake.config import get_domain_config, get_phase_config
 from legal_intake.state.conversation import (
     CLASSIFICATION_REQUIRED,
@@ -40,7 +39,7 @@ def get_required_fields(phase: str, domain: str | None = None) -> list[str]:
     return []
 
 
-def get_phase_fields(phase: str, domain: str | None = None) -> list[FieldConfig]:
+def get_phase_fields(phase: str, domain: str | None = None) -> list[Any]:
     """Get field configurations for a phase.
 
     Args:
@@ -115,7 +114,7 @@ def get_next_question(state: ConversationState) -> str | None:
 
 def get_phase_config_for_state(
     state: ConversationState,
-) -> PhaseConfig | DomainPhaseConfig | None:
+) -> Any:
     """Get the appropriate phase config for current state.
 
     Args:

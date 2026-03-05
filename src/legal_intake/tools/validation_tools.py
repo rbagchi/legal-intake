@@ -13,11 +13,9 @@ from typing import Any
 import phonenumbers
 import us
 
+from legal_intake.config import get_all_domain_names, get_domain_config
 from legal_intake.schemas.contact import ContactInfo
-from legal_intake.schemas.domain_data import (
-    DOMAIN_SCHEMA_MAP,
-)
-from legal_intake.schemas.legal_issue import LegalDomain, LegalIssue
+from legal_intake.schemas.legal_issue import LegalIssue
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +77,7 @@ def _validate_preferred_contact(value: Any) -> tuple[bool, str]:
 
 def _validate_legal_domain(value: Any) -> tuple[bool, str]:
     """Validate legal_domain field."""
-    valid_domains = {d.value for d in LegalDomain}
+    valid_domains = set(get_all_domain_names())
     if value not in valid_domains:
         return False, f"Invalid domain: {value}. Valid: {valid_domains}"
     return True, ""
@@ -237,8 +235,8 @@ def validate_domain_data(domain: str, data: dict[str, Any]) -> tuple[bool, dict[
     """
     errors: dict[str, str] = {}
 
-    schema_class = DOMAIN_SCHEMA_MAP.get(domain)
-    if not schema_class:
+    domain_config = get_domain_config(domain)
+    if not domain_config:
         return False, {"domain": f"Unknown domain: {domain}"}
 
     for field, value in data.items():
@@ -250,6 +248,7 @@ def validate_domain_data(domain: str, data: dict[str, Any]) -> tuple[bool, dict[
         return False, errors
 
     try:
+        schema_class = domain_config.build_schema()
         schema_class.model_validate(data)
         return True, {}
     except Exception as e:
