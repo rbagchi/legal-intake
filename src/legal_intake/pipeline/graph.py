@@ -14,7 +14,7 @@ from langgraph.graph.state import CompiledStateGraph
 from legal_intake.agents.base import AgentConfig, AgentResponse
 from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.llm.base import BaseLLM
-from legal_intake.schemas.agent_config import get_domain_config
+from legal_intake.config import get_domain_config
 from legal_intake.state.conversation import (
     CLASSIFICATION_REQUIRED,
     CONTACT_REQUIRED,

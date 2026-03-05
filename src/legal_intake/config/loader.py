@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, model_validator, create_model
 
 logger = logging.getLogger(__name__)
 
@@ -31,14 +31,24 @@ class FieldDefinition(BaseModel):
     enum_values: list[str] | None = Field(default=None, description="Valid values if type is enum")
     extraction_hint: str | None = Field(default=None, description="Hint for extraction")
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_type(cls, data):
+        """Normalize type from 'string' to 'str' for compatibility."""
+        if isinstance(data, dict) and data.get("type") == "string":
+            data["type"] = "str"
+        return data
+
 
 class AgentConfig(BaseModel):
     """Configuration for an agent (phase or domain)."""
 
     agent_type: str = Field(description="Agent type (contact, classification, domain)")
+    name: str | None = Field(default=None, description="Phase or domain name")
     domain: str | None = Field(default=None, description="Domain name if domain agent")
     display_name: str | None = Field(default=None, description="Human-readable display name")
     description: str | None = Field(default=None, description="Description")
+    summary: str | None = Field(default=None, description="Short summary for classification")
     system_prompt: str = Field(description="System prompt for the agent")
     fields: list[FieldDefinition] = Field(default_factory=list, description="Fields to collect")
     pre_extract: bool = Field(
@@ -46,6 +56,20 @@ class AgentConfig(BaseModel):
     )
     confirmation_prompt: str | None = Field(default=None, description="Confirmation prompt")
     revision_prompt: str | None = Field(default=None, description="Revision prompt")
+
+    @model_validator(mode="before")
+    @classmethod
+    def set_name_from_agent_type(cls, data):
+        """Set name from agent_type if not provided."""
+        if isinstance(data, dict):
+            if not data.get("name") and data.get("agent_type"):
+                data["name"] = data["agent_type"]
+        return data
+
+    @property
+    def phase_name(self) -> str:
+        """Return phase name (alias for agent_type)."""
+        return self.name or self.agent_type
 
     def build_schema(self) -> type[BaseModel]:
         """Build a Pydantic model from field definitions."""
@@ -170,6 +194,27 @@ def get_domain_description(domain: str) -> dict[str, Any] | None:
     return data.get("domains", {}).get(domain)
 
 
+class DomainDescription:
+    """Simple domain description object."""
+
+    def __init__(self, name: str, display_name: str, summary: str = ""):
+        self.name = name
+        self.display_name = display_name
+        self.summary = summary
+
+
+def get_domain_info(domain: str) -> DomainDescription | None:
+    """Get domain info as an object."""
+    config = get_domain_agent(domain)
+    if config:
+        return DomainDescription(
+            name=domain,
+            display_name=config.display_name or domain.replace("_", " ").title(),
+            summary=config.summary or "",
+        )
+    return None
+
+
 def get_all_domain_descriptions() -> dict[str, dict[str, Any]]:
     """Get all domain descriptions from domains.yaml."""
     root = _get_config_root()
@@ -188,3 +233,28 @@ def get_domain_descriptions_text() -> str:
     for name, desc in domains.items():
         lines.append(f"- {name}: {desc.get('summary', '').strip()}")
     return "\n".join(lines)
+
+
+def get_domain_config(domain: str) -> AgentConfig | None:
+    """Get domain-specific config (alias for get_domain_agent for compatibility)."""
+    return get_domain_agent(domain)
+
+
+def get_all_domain_summaries() -> str:
+    """Get formatted domain summaries for classification."""
+    domains = get_all_domain_names()
+    lines = []
+    for name in sorted(domains):
+        config = get_domain_agent(name)
+        if config and config.summary:
+            lines.append(f"- {name}: {config.summary.strip()}")
+    return "\n".join(lines)
+
+
+def get_phase_config(phase: str) -> AgentConfig | None:
+    """Get configuration for a phase (contact or classification)."""
+    if phase == "contact":
+        return get_contact_agent()
+    elif phase == "classification":
+        return get_classification_agent()
+    return None

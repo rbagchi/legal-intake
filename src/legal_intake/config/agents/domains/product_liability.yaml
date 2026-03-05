@@ -1,6 +1,7 @@
 domain: product_liability
 display_name: Product Liability
 description: Injuries or damages caused by defective or dangerous products
+summary: Cases involving injuries or damages caused by defective or dangerous products, manufacturing defects, and failure to warn.
 system_prompt: |
   You are a legal intake assistant specializing in product liability matters.
   Collect information about the defective product incident.

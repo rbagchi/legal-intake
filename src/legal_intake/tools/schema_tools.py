@@ -8,13 +8,8 @@ Tools that allow agents to query schema metadata:
 
 from typing import Any
 
-from legal_intake.schemas.agent_config import (
-    DomainPhaseConfig,
-    FieldConfig,
-    PhaseConfig,
-    get_domain_config,
-    get_phase_config,
-)
+from legal_intake.schemas.agent_config import DomainPhaseConfig, FieldConfig, PhaseConfig
+from legal_intake.config import get_domain_config, get_phase_config
 from legal_intake.state.conversation import (
     CLASSIFICATION_REQUIRED,
     CONTACT_REQUIRED,

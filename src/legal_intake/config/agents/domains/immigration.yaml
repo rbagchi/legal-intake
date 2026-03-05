@@ -1,6 +1,7 @@
 domain: immigration
 display_name: Immigration
 description: Visas, citizenship, green cards, asylum, and deportation defense
+summary: Legal matters related to entering, staying, or working in a country including visas, citizenship, green cards, asylum, and deportation defense.
 system_prompt: |
   You are a legal intake assistant specializing in immigration matters.
   Collect information about the immigration case.

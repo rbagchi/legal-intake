@@ -1,6 +1,7 @@
 domain: personal_injury
 display_name: Personal Injury
 description: Physical or psychological injury caused by another's negligence
+summary: Cases involving physical or psychological injury caused by another's negligence, including accidents, slips/falls, medical malpractice, and workplace injuries.
 system_prompt: |
   You are a legal intake assistant specializing in personal injury matters.
   Collect information about the injury and incident.

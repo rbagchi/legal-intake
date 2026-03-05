@@ -1,6 +1,7 @@
 domain: consumer_legal
 display_name: Consumer Legal
 description: Fraud, defective products, contractor disputes, and consumer rights
+summary: Legal protection for consumers including fraud, defective products, false advertising, contractor disputes, and consumer rights violations.
 system_prompt: |
   You are a legal intake assistant specializing in consumer legal matters.
   Collect information about the consumer dispute.

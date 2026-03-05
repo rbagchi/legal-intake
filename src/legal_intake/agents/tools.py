@@ -3,7 +3,7 @@
 from typing import Any
 
 from legal_intake.agents.state_manager import update_state_field
-from legal_intake.schemas.agent_config import get_domain_config, get_domain_description
+from legal_intake.config import get_domain_config, get_domain_description
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,

@@ -1,6 +1,7 @@
 domain: contract_law
 display_name: Contract Law
 description: Disputes arising from written or verbal agreements
+summary: Disputes arising from written or verbal agreements, including breach of contract, contract formation, and enforcement of contractual obligations.
 system_prompt: |
   You are a legal intake assistant specializing in contract law matters.
   Collect information about the contract dispute.

@@ -23,9 +23,10 @@ from legal_intake.agents.tools import (
     get_missing_fields,
 )
 from legal_intake.llm.base import BaseLLM
-from legal_intake.schemas.agent_config import (
+from legal_intake.config import (
     get_domain_config,
     get_domain_description,
+    get_domain_info,
     get_phase_config,
 )
 from legal_intake.state.conversation import (
@@ -46,7 +47,7 @@ def format_data_summary(data: dict, phase: str, domain: str | None = None) -> st
         )
     elif phase == "classification":
         domain = domain or data.get("legal_domain", "N/A")
-        domain_desc = get_domain_description(domain)
+        domain_desc = get_domain_info(domain)
         domain_display = domain_desc.display_name if domain_desc else domain
         return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
     elif phase == "domain":

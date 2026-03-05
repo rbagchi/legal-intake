@@ -7,10 +7,8 @@ from legal_intake.schemas.agent_config import (
     DomainPhaseConfig,
     FieldConfig,
     PhaseConfig,
-    get_domain_config,
-    get_domain_descriptions_text,
-    get_phase_config,
 )
+from legal_intake.config import get_domain_config, get_phase_config, get_domain_descriptions_text
 from legal_intake.schemas.contact import ContactInfo
 from legal_intake.schemas.domain_data import (
     DOMAIN_SCHEMA_MAP,

@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from langgraph.graph import add_messages
 from typing_extensions import TypedDict
 
-from legal_intake.schemas.agent_config import get_domain_config
+from legal_intake.config import get_domain_config
 
 CONTACT_REQUIRED = ["full_name", "email", "phone", "preferred_contact"]
 CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain"]

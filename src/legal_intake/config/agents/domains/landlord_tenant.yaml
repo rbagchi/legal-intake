@@ -1,6 +1,7 @@
 domain: landlord_tenant
 display_name: Landlord/Tenant
 description: Landlord/tenant matters including security deposits, evictions, and lease disputes
+summary: Disputes between landlords and tenants including security deposits, evictions, lease agreements, repairs, rent issues, and housing conditions.
 system_prompt: |
   You are a legal intake assistant specializing in landlord/tenant matters.
   Collect information about the security deposit dispute.

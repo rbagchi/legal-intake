@@ -1,6 +1,7 @@
 domain: auto_insurance
 display_name: Auto Insurance
 description: Vehicle accident disputes, insurance claims, and coverage issues
+summary: Vehicle accident disputes and insurance claims including coverage issues, liability disputes, uninsured motorist claims, and property damage.
 system_prompt: |
   You are a legal intake assistant specializing in auto insurance matters.
   Collect information about the vehicle accident or insurance dispute.

@@ -19,11 +19,10 @@ from litellm.router import Router
 from pydantic import BaseModel, Field
 
 from legal_intake.config import get_all_domain_descriptions
-from legal_intake.config.agents import get_domain_agent as get_yaml_domain_agent
+from legal_intake.config import get_phase_config, get_domain_config
 from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
-from legal_intake.schemas.agent_config import get_domain_config, get_phase_config
 from legal_intake.state.conversation import ConversationState
 
 logger = logging.getLogger(__name__)
@@ -276,6 +275,10 @@ class LLMFacade(BaseLLM):
             config = get_phase_config("classification")
             schema = config.build_schema()  # type: ignore[union-attr]
             system_msg = config.system_prompt  # type: ignore[union-attr]
+            if "{{DOMAINS}}" in system_msg:
+                from legal_intake.config import get_all_domain_summaries
+
+                system_msg = system_msg.replace("{{DOMAINS}}", get_all_domain_summaries())
         elif phase == "domain":
             domain_key = domain or get_default_domain()
             config = get_domain_config(domain_key)
@@ -436,9 +439,6 @@ Examples:
             config = get_domain_config(domain)
             if config:
                 return [f.name for f in config.fields]
-            fallback = get_yaml_domain_agent(domain)
-            if fallback:
-                return fallback.get_field_names()
             return ["state"]
         if phase == "review":
             all_fields = []
@@ -452,8 +452,6 @@ Examples:
             domain = domain or get_default_domain()
             if domain:
                 domain_config = get_domain_config(domain)
-            if not domain_config:
-                domain_config = get_yaml_domain_agent(domain)
             if domain_config:
                 all_fields.extend([f.name for f in domain_config.fields])
             return all_fields

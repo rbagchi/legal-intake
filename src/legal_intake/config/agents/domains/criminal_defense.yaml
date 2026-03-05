@@ -1,6 +1,7 @@
 domain: criminal_defense
 display_name: Criminal Defense
 description: Defense against criminal charges including felonies, misdemeanors, and DUI
+summary: Defense against criminal charges including felonies, misdemeanors, DUI, drug charges, and other criminal matters.
 system_prompt: |
   You are a legal intake assistant specializing in criminal defense matters.
   Collect information about the criminal case.

@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import Any
 
-from legal_intake.schemas.agent_config import get_domain_config
+from legal_intake.config import get_domain_config
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,

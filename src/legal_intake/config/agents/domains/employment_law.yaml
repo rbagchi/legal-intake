@@ -1,6 +1,7 @@
 domain: employment_law
 display_name: Employment Law
 description: Wage disputes, wrongful termination, discrimination, and workplace issues
+summary: Workplace legal issues including wage disputes, wrongful termination, discrimination, harassment, overtime pay, and employment contracts.
 system_prompt: |
   You are a legal intake assistant specializing in employment law matters.
   Collect information about the employment issue.

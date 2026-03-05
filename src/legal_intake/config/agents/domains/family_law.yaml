@@ -1,6 +1,7 @@
 domain: family_law
 display_name: Family Law
 description: Divorce, custody, child support, and other family matters
+summary: Legal matters involving family relationships including divorce, child custody, child support, alimony, adoption, and guardianship.
 system_prompt: |
   You are a legal intake assistant specializing in family law matters.
   Collect information about the family law case.

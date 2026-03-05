@@ -1,6 +1,7 @@
 domain: insurance
 display_name: Insurance
 description: Disputes with insurance companies including claim denials and coverage issues
+summary: Disputes with insurance companies including claim denials, coverage issues, bad faith practices, and policy interpretation.
 system_prompt: |
   You are a legal intake assistant specializing in insurance disputes.
   Collect information about the insurance claim issue.
