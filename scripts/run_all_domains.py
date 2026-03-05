@@ -263,29 +263,20 @@ def format_conversation_markdown(
 EVALUATION_PROMPT = """You are an expert evaluator of legal intake conversations.
 Evaluate the following conversation between a legal intake agent and a client.
 
-Rate each category from 1-10:
+Rate each category from 1-10 and respond in this EXACT format:
 
-1. COMPLETENESS: Did the agent collect all necessary info? (10=complete, 1=incomplete)
-2. EMPATHY: Did the agent show understanding for the client's situation? (10=empathetic, 1=none)
-3. HELPFULNESS: Was the agent helpful in guiding the client? (10=helpful, 1=not helpful)
-4. RELEVANCE: Did the agent stay on topic? (10=on topic, 1=off topic)
-5. CLARITY: Was the agent's communication clear? (10=clear, 1=unclear)
+COMPLETENESS: <score 1-10>
+EMPATHY: <score 1-10>
+HELPFULNESS: <score 1-10>
+RELEVANCE: <score 1-10>
+CLARITY: <score 1-10>
 
-Provide your ratings in this format:
-COMPLETION: <score>
-EMPATHY: <score>
-HELPFULNESS: <score>
-RELEVANCE: <score>
-CLARITY: <score>
+EXPLANATION: <brief explanation>
 
-Then provide a brief explanation for each score.
-
-Finally, suggest 3 specific improvements that would make this intake better.
-Format:
 IMPROVEMENTS:
-1. <specific suggestion>
-2. <specific suggestion>
-3. <specific suggestion>"""
+1. <suggestion 1>
+2. <suggestion 2>
+3. <suggestion 3>"""
 
 
 def format_conversation_for_evaluation(conversation_log: list[dict]) -> str:
@@ -336,7 +327,9 @@ Your evaluation:"""
                 continue
             line_lower = line.lower()
 
-            if "completion:" in line_lower and scores.completeness == 0:
+            if (
+                "completeness:" in line_lower or "completion:" in line_lower
+            ) and scores.completeness == 0:
                 parts = line.split(":")
                 if len(parts) >= 2:
                     try:
@@ -376,19 +369,22 @@ Your evaluation:"""
             elif in_improvements and line.strip():
                 if line.strip()[0].isdigit() or line.strip().startswith("-"):
                     scores.improvements.append(line.strip())
+            elif "explanation:" in line_lower:
+                explanation_lines.append(line.split(":", 1)[-1].strip())
             elif any(c.isdigit() for c in line) and not in_improvements:
                 explanation_lines.append(line)
 
-        scores.completeness = max(1, min(10, scores.completeness))
-        scores.empathy = max(1, min(10, scores.empathy))
-        scores.helpfulness = max(1, min(10, scores.helpfulness))
-        scores.relevance = max(1, min(10, scores.relevance))
-        scores.clarity = max(1, min(10, scores.clarity))
+        scores.completeness = max(1, min(10, scores.completeness)) if scores.completeness > 0 else 0
+        scores.empathy = max(1, min(10, scores.empathy)) if scores.empathy > 0 else 0
+        scores.helpfulness = max(1, min(10, scores.helpfulness)) if scores.helpfulness > 0 else 0
+        scores.relevance = max(1, min(10, scores.relevance)) if scores.relevance > 0 else 0
+        scores.clarity = max(1, min(10, scores.clarity)) if scores.clarity > 0 else 0
         scores.explanation = " ".join(explanation_lines)
 
         return {
             "scores": scores.model_dump(),
             "explanation": scores.explanation,
+            "improvements": scores.improvements,
             "raw_response": content,
         }
     except Exception as e:

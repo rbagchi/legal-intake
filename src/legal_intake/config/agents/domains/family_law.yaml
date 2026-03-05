@@ -112,6 +112,12 @@ fields:
     question: Are there any urgent deadlines or temporary orders pending?
     required: false
 
+  - name: protective_orders
+    type: boolean
+    description: Any protective or restraining orders
+    question: Are there any protective orders or restraining orders in place?
+    required: false
+
 pre_extract: true
 
 next_steps: |
