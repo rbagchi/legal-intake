@@ -151,6 +151,13 @@ class ReActInterviewAgent(BaseAgent):
             AgentPhase(p) for p in reviewed_list if p in [e.value for e in AgentPhase]
         }
 
+        # Check if this is the first message in a new phase (phase transition)
+        # If so, we'll let the normal flow handle it - the intro_instruction will be
+        # added to the system prompt to guide the LLM's response
+        if turn_count == 0 or self._is_new_phase_start(state):
+            # Mark that we're starting a new phase so system prompt includes intro_instruction
+            state["_phase_intro_needed"] = True
+
         missing_result = get_missing_fields(state)
         self._add_reasoning(
             thought=f"Checking what fields are needed for phase {phase}",
@@ -478,19 +485,128 @@ class ReActInterviewAgent(BaseAgent):
             )
         return ""
 
+    def _is_new_phase_start(self, state: ConversationState) -> bool:
+        """Check if this is the first turn in a new phase."""
+        phase = state.get("phase", AgentPhase.CONTACT)
+
+        # Check if we have messages in this phase already
+        messages = state.get("messages", [])
+        if not messages:
+            return True  # No messages yet, this is the start
+
+        # Count how many agent messages we've sent in this phase
+        # by checking if we've asked any questions for this phase's fields
+        data_key = get_data_key(phase)
+        phase_data = state.get(data_key, {})
+
+        # If phase data is empty and we have messages, this might be a new phase
+        return bool(not phase_data and len(messages) > 0)
+
+    def _generate_phase_intro(
+        self, state: ConversationState, phase: AgentPhase
+    ) -> AgentResponse | None:
+        """Generate contextual intro message for phase start."""
+        phase_value = phase.value if isinstance(phase, AgentPhase) else phase
+
+        # Get the appropriate config
+        if phase == AgentPhase.CONTACT:
+            config = get_phase_config("contact")
+        elif phase == AgentPhase.CLASSIFICATION:
+            config = get_phase_config("classification")
+        elif phase == AgentPhase.DOMAIN:
+            domain = state.get("issue_data", {}).get("legal_domain", get_default_domain())
+            config = get_domain_config(domain)
+        else:
+            return None
+
+        if not config:
+            return None
+
+        # Get intro_prompt from config
+        intro_text = getattr(config, "intro_prompt", None)
+
+        if not intro_text:
+            return None
+
+        # Format the intro with context
+        formatted_intro = self._format_intro_with_context(intro_text, state, phase)
+
+        if formatted_intro:
+            return AgentResponse(
+                content=formatted_intro.strip(),
+                action_taken=AgentAction.ASK_QUESTION,
+                reasoning=f"Starting {phase_value} phase with contextual intro",
+            )
+
+        return None
+
+    def _format_intro_with_context(
+        self, intro_text: str, state: ConversationState, phase: AgentPhase
+    ) -> str:
+        """Format intro text with contextual information."""
+        formatted = intro_text
+
+        # Replace {name} with user's name if available
+        contact_data = state.get("contact_data", {})
+        name = contact_data.get("full_name", "")
+        if name:
+            formatted = formatted.replace("{name}", name.split()[0])  # First name only
+            formatted = formatted.replace("{full_name}", name)
+
+        # Replace {domain} with legal domain if available
+        issue_data = state.get("issue_data", {})
+        domain = issue_data.get("legal_domain", "")
+        if domain:
+            domain_info = get_domain_info(domain)
+            domain_display = (
+                domain_info.display_name if domain_info else domain.replace("_", " ").title()
+            )
+            formatted = formatted.replace("{domain}", domain_display)
+
+        return formatted
+
     def get_system_prompt(self, state: ConversationState) -> str:
         """Get the system prompt for current phase."""
         phase = state.get("phase", AgentPhase.CONTACT)
         phase_str = phase.value if isinstance(phase, AgentPhase) else phase
 
+        # Get base system prompt
         if phase == AgentPhase.DOMAIN:
             domain = state.get("issue_data", {}).get("legal_domain", "")
             config = get_domain_config(domain)
             if config:
-                return config.system_prompt
+                base_prompt = config.system_prompt
+            else:
+                base_prompt = "You are a helpful legal intake assistant."
+        else:
+            config = get_phase_config(phase_str)
+            if config:
+                base_prompt = config.system_prompt
+            else:
+                base_prompt = "You are a helpful legal intake assistant."
 
-        config = get_phase_config(phase_str)
-        if config:
-            return config.system_prompt
+        # Add intro_instruction if starting a new phase
+        if (
+            state.get("_phase_intro_needed", False)
+            and config
+            and hasattr(config, "intro_instruction")
+            and config.intro_instruction
+        ):
+            intro_instruction = config.intro_instruction
 
-        return "You are a helpful legal intake assistant."
+            # Format with context
+            formatted_instruction = self._format_intro_with_context(intro_instruction, state, phase)
+
+            base_prompt = (
+                f"{base_prompt}\n\n"
+                f"IMPORTANT - PHASE TRANSITION INSTRUCTION:\n"
+                f"{formatted_instruction}\n\n"
+                f"Craft a warm, natural response that acknowledges the context and asks "
+                f"the appropriate question. Do NOT read the instruction verbatim - use it "
+                f"to guide your conversational response."
+            )
+
+            # Clear the flag
+            state["_phase_intro_needed"] = False
+
+        return base_prompt

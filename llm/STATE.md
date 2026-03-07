@@ -231,6 +231,76 @@ python test_e2e_full.py
 
 ---
 
+## Sprint 4: Contextual Phase Transitions & Empathy Detection (PLANNED)
+
+### Sprint Goals
+
+#### 1. Contextual Phase Introductions (HIGH)
+Each interview phase should provide clear context and call-to-action:
+- **Contact phase**: Warm greeting, explain process, ask for name
+- **Classification phase**: Acknowledge contact collected, pivot to issue
+- **Domain phase**: Acknowledge classification, pivot to case details
+
+**Requirements:**
+- Warm and professional tone (configurable)
+- Efficient acknowledgment of known context
+- Clear call-to-action about what will be collected
+- Config-driven (not hardcoded)
+- Adapt based on existing conversation context
+
+**Example Flow:**
+```
+CONTACT: "Hi, I'm the legal intake assistant. I'll collect your contact 
+information so our team can reach you. To start, may I have your name?"
+
+CLASSIFICATION: "Thank you, Jordan. I have your contact information. 
+Now I need to understand your legal issue. Can you briefly describe what happened?"
+
+DOMAIN: "Great. I understand this is a personal injury case. 
+Now I need to gather some specific details about your case. 
+Which state did the incident occur in?"
+```
+
+**Implementation:**
+- Add `intro_prompt` to phase configs (contact.yaml, classification.yaml)
+- Add `handoff_prompt` for transitions between phases
+- Modify ReActInterviewAgent to use context-aware intros
+- Keep templates in YAML, logic in Python
+
+#### 2. Empathy Detection (MEDIUM)
+- Automated empathy scoring in conversations
+- Detect emotional state from user messages
+- Adjust agent tone based on emotional cues
+- Track empathy metrics in conversation logs
+
+#### 3. Admin CRUD Interface (MEDIUM)
+- Dashboard for intake specialists
+- View/manage ongoing intakes
+- Search and filter conversations
+- Export intake data
+
+#### 4. Multi-Domain E2E Testing (LOW)
+- Test all domain configs end-to-end
+- Validate domain-specific field extraction
+- Video recordings for each domain type
+
+---
+
+### Definition of Done - Sprint 4
+
+- [ ] Contact phase has warm intro with clear call-to-action
+- [ ] Classification phase acknowledges contact info collected
+- [ ] Domain phase acknowledges classification and states what it needs
+- [ ] Phase intros are config-driven (YAML)
+- [ ] Tone is warm and professional throughout
+- [ ] Empathy detection working with real LLM
+- [ ] Admin interface allows viewing intakes
+- [ ] E2E tests cover multiple domains
+- [ ] All unit tests pass
+- [ ] Lint passes
+
+---
+
 ## Sprint 3: COMPLETED ✅
 
 ### Goals Achieved

@@ -3,6 +3,13 @@ display_name: Landlord/Tenant
 description: Landlord/tenant matters including security deposits, evictions, and lease disputes
 summary: Disputes between landlords and tenants including security deposits, evictions, lease agreements, repairs, rent issues, and housing conditions.
 
+intro_instruction: |
+  You're transitioning to domain-specific questions. The user has confirmed this is a landlord/tenant matter.
+  - Acknowledge this involves their home and housing rights (fundamental need)
+  - Validate that these situations are stressful (home insecurity, financial stress)
+  - Explain you need specific details to help them effectively
+  - Ask which state the property is in
+
 system_prompt: |
   You are a compassionate legal intake assistant for landlord/tenant matters.
   

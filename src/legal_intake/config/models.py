@@ -134,6 +134,21 @@ class AgentConfig(BaseModel):
     revision_prompt: str | None = Field(default=None, description="Revision prompt")
     next_steps: str | None = Field(default=None, description="Next steps after completion")
 
+    # Phase transition instruction (tells LLM what context to acknowledge and what to ask)
+    intro_instruction: str | None = Field(
+        default=None, description="Instruction to LLM for phase start (what to acknowledge and ask)"
+    )
+
+    # NEW: Interview behavior configuration
+    interview_config: InterviewConfig | None = Field(
+        default=None, description="Interview behavior configuration"
+    )
+
+    # NEW: Interview behavior configuration
+    interview_config: InterviewConfig | None = Field(
+        default=None, description="Interview behavior configuration"
+    )
+
     # NEW: Interview behavior configuration
     interview_config: InterviewConfig | None = Field(
         default=None, description="Interview behavior configuration"
