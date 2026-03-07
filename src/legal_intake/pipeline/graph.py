@@ -12,7 +12,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from legal_intake.agents.base import AgentConfig, AgentResponse
-from legal_intake.agents.react_agent import ReActInterviewAgent
+from legal_intake.agents.hybrid_react_agent import HybridReActAgent
 from legal_intake.config import get_domain_config
 from legal_intake.llm.base import BaseLLM
 from legal_intake.state.conversation import (
@@ -70,7 +70,7 @@ def create_intake_pipeline(llm: BaseLLM, config: AgentConfig | None = None) -> C
     Returns:
         Compiled StateGraph ready for execution
     """
-    _ = ReActInterviewAgent(llm, config)
+    _ = HybridReActAgent(llm, config)
 
     def contact_node(state: ConversationState) -> dict[str, Any]:
         new_state = dict(state)
@@ -137,7 +137,7 @@ class IntakePipeline:
     def __init__(self, llm: BaseLLM, config: AgentConfig | None = None) -> None:
         self.llm = llm
         self.config = config or AgentConfig()
-        self.agent = ReActInterviewAgent(llm, self.config)
+        self.agent = HybridReActAgent(llm, self.config)
         self.graph = create_intake_pipeline(llm, self.config)
 
     async def process_message(
