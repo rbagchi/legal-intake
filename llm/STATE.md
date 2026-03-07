@@ -290,9 +290,8 @@ Each interview phase provides clear context and call-to-action:
 - [x] Lint passes
 
 #### Remaining Sprint 4 Items
-- [ ] Empathy detection working with real LLM
+- [x] Multi-domain E2E testing - Add --domain CLI argument for different domains
 - [ ] Admin interface allows viewing intakes
-- [ ] E2E tests cover multiple domains
 
 ---
 
