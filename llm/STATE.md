@@ -291,7 +291,7 @@ Each interview phase provides clear context and call-to-action:
 
 #### Remaining Sprint 4 Items
 - [x] Multi-domain E2E testing - Add --domain CLI argument for different domains
-- [ ] Admin interface allows viewing intakes
+- [x] Admin interface allows viewing intakes
 
 ---
 
