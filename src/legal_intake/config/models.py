@@ -139,19 +139,9 @@ class AgentConfig(BaseModel):
         default=None, description="Instruction to LLM for phase start (what to acknowledge and ask)"
     )
 
-    # NEW: Interview behavior configuration
-    interview_config: InterviewConfig | None = Field(
-        default=None, description="Interview behavior configuration"
-    )
-
-    # NEW: Interview behavior configuration
-    interview_config: InterviewConfig | None = Field(
-        default=None, description="Interview behavior configuration"
-    )
-
-    # NEW: Interview behavior configuration
-    interview_config: InterviewConfig | None = Field(
-        default=None, description="Interview behavior configuration"
+    # Review template for displaying collected data to user
+    review_template: str | None = Field(
+        default=None, description="Template for displaying phase data during review"
     )
 
     @model_validator(mode="before")

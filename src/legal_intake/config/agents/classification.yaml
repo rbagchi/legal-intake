@@ -60,3 +60,7 @@ fields:
     required: true
 confirmation_prompt: "Based on what you've described, this appears to be a {domain} matter. Does that sound right?"
 revision_prompt: "What would you like to revise or clarify?"
+
+review_template: |
+  Issue Summary: {issue_summary}
+  Legal Domain: {legal_domain}

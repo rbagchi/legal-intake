@@ -29,4 +29,9 @@ fields:
     description: Type of injury
     question: What type of injury did you sustain?
     required: false
+
 pre_extract: true
+review_template: |
+  State: {state}
+  Incident Date: {incident_date}
+  Injury Type: {injury_type}

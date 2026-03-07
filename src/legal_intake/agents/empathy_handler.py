@@ -5,34 +5,58 @@ Uses delegate pattern for better testability and composition.
 """
 
 import random
+from typing import Any
 
 
 class EmpathyHandler:
     """Handles empathy detection and response generation."""
 
-    ACKNOWLEDGMENT_PATTERNS = [
+    DEFAULT_ACKNOWLEDGMENT_PATTERNS = [
         "I understand this must be a difficult time for you.",
         "Thank you for reaching out. I'm here to help you through this.",
         "I can hear the concern in your message, and I want you to know we're here to support you.",
     ]
 
-    VALIDATION_PATTERNS = [
+    DEFAULT_VALIDATION_PATTERNS = [
         "That sounds really stressful.",
         "I can understand why you'd be worried about that.",
         "It's completely normal to feel overwhelmed in this situation.",
     ]
 
-    REASSURANCE_PATTERNS = [
+    DEFAULT_REASSURANCE_PATTERNS = [
         "You've taken the right first step by reaching out.",
         "We'll work through this together.",
         "Our team has helped many people in similar situations.",
     ]
 
-    def __init__(self) -> None:
-        """Initialize empathy handler."""
+    def __init__(self, config: dict[str, Any] | None = None) -> None:
+        """Initialize empathy handler with optional config.
+
+        Args:
+            config: Optional config dict or EmpathyFrameworkConfig with empathy patterns
+        """
         self._last_emotion_type: str = ""
         self._acknowledgment_count: int = 0
         self._max_acknowledgments_per_conversation: int = 2
+
+        framework = None
+        if config:
+            if isinstance(config, dict) and "empathy_framework" in config:
+                framework = config["empathy_framework"]
+            elif hasattr(config, "acknowledgment_patterns"):
+                framework = config
+
+        if framework:
+            ack = getattr(framework, "acknowledgment_patterns", None)
+            val = getattr(framework, "validation_patterns", None)
+            reas = getattr(framework, "reassurance_patterns", None)
+            self._acknowledgment_patterns = ack or self.DEFAULT_ACKNOWLEDGMENT_PATTERNS
+            self._validation_patterns = val or self.DEFAULT_VALIDATION_PATTERNS
+            self._reassurance_patterns = reas or self.DEFAULT_REASSURANCE_PATTERNS
+        else:
+            self._acknowledgment_patterns = self.DEFAULT_ACKNOWLEDGMENT_PATTERNS
+            self._validation_patterns = self.DEFAULT_VALIDATION_PATTERNS
+            self._reassurance_patterns = self.DEFAULT_REASSURANCE_PATTERNS
 
     def reset(self) -> None:
         """Reset state for new conversation."""
@@ -146,8 +170,8 @@ class EmpathyHandler:
             return " ".join(parts)
 
         if emotional_state.get("stress"):
-            parts.append(random.choice(self.ACKNOWLEDGMENT_PATTERNS))
-            parts.append(random.choice(self.VALIDATION_PATTERNS))
+            parts.append(random.choice(self._acknowledgment_patterns))
+            parts.append(random.choice(self._validation_patterns))
             self._last_emotion_type = "stress"
             self._acknowledgment_count += 1
             return " ".join(parts)
@@ -161,7 +185,7 @@ class EmpathyHandler:
             return " ".join(parts)
 
         if emotional_state.get("frustration"):
-            parts.append(random.choice(self.VALIDATION_PATTERNS))
+            parts.append(random.choice(self._validation_patterns))
             parts.append("Let me help you find a path forward.")
             self._last_emotion_type = "frustration"
             self._acknowledgment_count += 1

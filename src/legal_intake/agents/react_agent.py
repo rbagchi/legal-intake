@@ -5,14 +5,13 @@ Config-driven, not separate classes per phase.
 Includes review/confirmation steps after each phase.
 """
 
-import json
-
 from legal_intake.agents.base import (
     AgentAction,
     AgentConfig,
     AgentResponse,
     BaseAgent,
 )
+from legal_intake.agents.data_formatter import format_data_summary
 from legal_intake.agents.domain_extender import DomainExtender
 from legal_intake.agents.empathy_handler import EmpathyHandler
 from legal_intake.agents.state_manager import (
@@ -38,39 +37,6 @@ from legal_intake.state.conversation import (
     ConversationState,
     get_missing_fields_for_phase,
 )
-
-
-def format_data_summary(data: dict, phase: str, domain: str | None = None) -> str:
-    """Format data for review display."""
-    if phase == "contact":
-        return (
-            f"Name: {data.get('full_name', 'N/A')}\n"
-            f"Email: {data.get('email', 'N/A')}\n"
-            f"Phone: {data.get('phone', 'N/A')}\n"
-            f"Preferred Contact: {data.get('preferred_contact', 'N/A')}"
-        )
-    elif phase == "classification":
-        domain = domain or data.get("legal_domain", "N/A")
-        domain_desc = get_domain_info(domain)
-        domain_display = domain_desc.display_name if domain_desc else domain
-        return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {domain_display}"
-    elif phase == "domain":
-        domain = domain or get_default_domain()
-        domain_config = get_domain_config(domain)
-        if domain_config:
-            lines = []
-            for field in domain_config.fields:
-                value = data.get(field.name)
-                if isinstance(value, bool):
-                    display_value = "Yes" if value else "No"
-                elif value is None:
-                    display_value = "Not specified"
-                else:
-                    display_value = str(value)
-                lines.append(f"{field.description}: {display_value}")
-            return "\n".join(lines)
-        return json.dumps(data, indent=2)
-    return json.dumps(data, indent=2)
 
 
 PHASE_NAMES = {
@@ -125,12 +91,20 @@ class ReActInterviewAgent(BaseAgent):
         super().__init__(llm, config)
         self._state_manager: StateManager | None = None
         self._domain_extender = DomainExtender(llm)
-        self._empathy = EmpathyHandler()
+
+        empathy_config = self._load_empathy_config()
+        self._empathy = EmpathyHandler(empathy_config)
+
         # Internal review state - tracks which phases have been confirmed
         self._reviewed_phases: set[AgentPhase] = set()
         self._awaiting_review_confirmation: bool = False
         # Track last processed phase for intro detection
         self._last_processed_phase: AgentPhase | None = None
+
+    def _load_empathy_config(self):
+        """Load empathy framework config from interview_prompts.yaml."""
+        prompts = get_interview_prompts()
+        return getattr(prompts, "empathy_framework", None)
 
     async def process_turn(
         self,

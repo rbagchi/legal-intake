@@ -94,3 +94,9 @@ questioning_strategy:
 
 confirmation_prompt: "Please review the information above. Would you like to revise anything?"
 revision_prompt: "What would you like to revise?"
+
+review_template: |
+  Name: {full_name}
+  Email: {email}
+  Phone: {phone}
+  Preferred Contact: {preferred_contact}

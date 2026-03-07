@@ -246,9 +246,102 @@ IMPORTANT RULES:
         logger.info(f"[USER_SIM #{call_id}] Success: {len(content)} chars")
         return content
 
+    def _detect_question_type(self, text: str) -> str | None:
+        """Detect what the agent is asking for. Returns question type or None."""
+        text_lower = text.lower()
+
+        # Check for review/confirmation FIRST - these are the most common
+        if any(
+            phrase in text_lower
+            for phrase in [
+                "is this correct",
+                "is everything correct",
+                "make any changes",
+                "would you like to revise",
+                "review your",
+                "review the information",
+                "correct, or would",
+                "correct?",
+            ]
+        ):
+            return "confirm"
+
+        # Check for name questions
+        if "full name" in text_lower or ("may i have" in text_lower and "name" in text_lower):
+            return "name"
+        if "name?" in text_lower and len(text) < 50:
+            return "name"
+
+        # Check for email questions
+        if "email" in text_lower and "reach" in text_lower:
+            return "email"
+        if "email?" in text_lower and len(text) < 50:
+            return "email"
+
+        # Check for phone questions
+        if ("phone" in text_lower or "number" in text_lower) and (
+            "good" in text_lower or "best" in text_lower
+        ):
+            return "phone"
+        if "phone?" in text_lower and len(text) < 50:
+            return "phone"
+
+        # Check for preferred contact
+        if "prefer" in text_lower and "contact" in text_lower:
+            return "preferred"
+
+        # Check for issue description
+        if "describe" in text_lower or "what happened" in text_lower or "legal issue" in text_lower:
+            return "issue"
+
+        # Check for state
+        if "state" in text_lower and "which state" in text_lower:
+            return "state"
+
+        # Check for date
+        if "date" in text_lower and "when" in text_lower:
+            return "date"
+
+        # Check for confirmation (fallback)
+        if "correct" in text_lower or "agree" in text_lower:
+            return "confirm"
+
+        return None
+
+    def _get_deterministic_response(self, question_type: str) -> str:
+        """Get deterministic response based on question type."""
+        if question_type == "name":
+            return self.profile.name
+        if question_type == "email":
+            return self.profile.email
+        if question_type == "phone":
+            return self.profile.phone
+        if question_type == "preferred":
+            return self.profile.preferred_contact
+        if question_type == "issue":
+            return self.profile.issue_summary.split(".")[0] + "."
+        if question_type == "state":
+            return self.profile.domain_answers.get("state", "California")
+        if question_type == "date":
+            return self.profile.domain_answers.get("incident_date", "December 15, 2024")
+        if question_type == "confirm":
+            return "Yes, that's correct."
+
+        return None
+
     async def respond(self, agent_message: str) -> str:
         self.turn_count += 1
 
+        # Try deterministic response first - detect question type
+        question_type = self._detect_question_type(agent_message)
+        if question_type:
+            det_response = self._get_deterministic_response(question_type)
+            if det_response:
+                self.conversation_history.append({"role": "assistant", "content": agent_message})
+                self.conversation_history.append({"role": "user", "content": det_response})
+                return det_response
+
+        # Fall back to LLM for complex questions
         messages: list[dict[str, str]] = [
             {"role": "system", "content": self._build_system_prompt()}
         ]
@@ -268,24 +361,16 @@ IMPORTANT RULES:
     async def start_conversation(self, agent_cta: str | None = None) -> str:
         self.turn_count = 1
 
-        # If agent sent a CTA (question), respond directly to it
+        # If agent sent a CTA (question), respond directly to it using deterministic detection
         if agent_cta:
-            agent_lower = agent_cta.lower()
+            question_type = self._detect_question_type(agent_cta)
+            if question_type:
+                det_response = self._get_deterministic_response(question_type)
+                if det_response:
+                    return det_response
+                # Fall through to default greeting if we couldn't determine response
 
-            # Detect what the agent is asking for
-            if "name" in agent_lower and "full name" in agent_lower or "name" in agent_lower:
-                return self.profile.name
-            elif "email" in agent_lower:
-                return self.profile.email
-            elif "phone" in agent_lower or "number" in agent_lower:
-                return self.profile.phone
-            elif "prefer" in agent_lower and "contact" in agent_lower:
-                return self.profile.preferred_contact
-            else:
-                # Fall back to brief greeting if we can't detect the question
-                return "Hi, I need some legal help."
-
-        # No CTA provided - just give a brief greeting
+        # Default: brief greeting
         return "Hi, I need some legal help."
 
     def reset(self) -> None:

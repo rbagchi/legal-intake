@@ -7,12 +7,39 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
+from functools import lru_cache
+
+from pydantic import BaseModel
+
 from legal_intake.config.models import (
     AgentConfig,
     DomainDescription,
 )
 
 logger = logging.getLogger(__name__)
+
+
+class EmpathyFrameworkConfig(BaseModel):
+    """Configuration for empathy responses."""
+
+    acknowledgment_patterns: list[str] = Field(default_factory=list)
+    reflection_patterns: list[str] = Field(default_factory=list)
+    validation_patterns: list[str] = Field(default_factory=list)
+    reassurance_patterns: list[str] = Field(default_factory=list)
+    transition_to_questions: list[str] = Field(default_factory=list)
+
+
+_schema_cache: dict[str, type[BaseModel]] = {}
+
+
+def get_cached_schema(config: AgentConfig) -> type[BaseModel]:
+    """Get or build a cached Pydantic schema for the config."""
+    cache_key = f"{config.agent_type}:{config.name or config.domain}:{hash(tuple(f.name for f in config.fields))}"
+
+    if cache_key not in _schema_cache:
+        _schema_cache[cache_key] = config.build_schema()
+
+    return _schema_cache[cache_key]
 
 
 class InterviewPromptsConfig(BaseModel):
@@ -31,6 +58,9 @@ class InterviewPromptsConfig(BaseModel):
     )
     phase_intros: dict[str, str] = Field(
         default_factory=dict, description="Phase introduction templates"
+    )
+    empathy_framework: EmpathyFrameworkConfig | None = Field(
+        default=None, description="Empathy response patterns"
     )
 
 

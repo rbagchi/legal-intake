@@ -218,12 +218,33 @@ class LLMFacade(BaseLLM):
         phase = state.get("phase")
         if phase:
             parts.append(f"Current phase: {phase}")
+
+        turn_count = state.get("turn_count", 0)
+        parts.append(f"Turn: {turn_count}")
+
         contact = state.get("contact_data")
         if contact:
             parts.append(f"Contact: {json.dumps(contact, default=str)}")
+
         issue = state.get("issue_data")
         if issue:
             parts.append(f"Issue: {json.dumps(issue, default=str)}")
+
+        domain = state.get("domain_data")
+        if domain:
+            parts.append(f"Domain data: {json.dumps(domain, default=str)}")
+
+        messages = state.get("messages", [])
+        if messages:
+            recent = messages[-4:] if len(messages) > 4 else messages
+            msg_lines = []
+            for msg in recent:
+                role = msg.get("role", "unknown")
+                content = msg.get("content", "")[:100]
+                msg_lines.append(f"{role}: {content}...")
+            if msg_lines:
+                parts.append(f"Recent conversation:\n" + "\n".join(msg_lines))
+
         return "\n".join(parts) if parts else ""
 
     async def classify_domain(
@@ -265,12 +286,16 @@ class LLMFacade(BaseLLM):
 
         if phase == "contact":
             config = get_phase_config("contact")
-            schema = config.build_schema()  # type: ignore[union-attr]
-            system_msg = config.system_prompt  # type: ignore[union-attr]
+            from legal_intake.config.loader import get_cached_schema
+
+            schema = get_cached_schema(config)
+            system_msg = config.system_prompt
         elif phase == "classification":
             config = get_phase_config("classification")
-            schema = config.build_schema()  # type: ignore[union-attr]
-            system_msg = config.system_prompt  # type: ignore[union-attr]
+            from legal_intake.config.loader import get_cached_schema
+
+            schema = get_cached_schema(config)
+            system_msg = config.system_prompt
             if "{{DOMAINS}}" in system_msg:
                 from legal_intake.config import get_all_domain_summaries
 
@@ -279,7 +304,9 @@ class LLMFacade(BaseLLM):
             domain_key = domain or get_default_domain()
             config = get_domain_config(domain_key)
             if config:
-                schema = config.build_schema()
+                from legal_intake.config.loader import get_cached_schema
+
+                schema = get_cached_schema(config)
                 system_msg = config.system_prompt
             else:
                 schema = DomainExtraction
