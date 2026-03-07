@@ -18,6 +18,7 @@ class AgentAction(StrEnum):
     VALIDATE_FIELD = "validate_field"
     EXTRACT_AND_STORE = "extract_and_store"
     TRANSITION_PHASE = "transition_phase"
+    SHOW_REVIEW = "show_review"
     RESPOND = "respond"
 
 

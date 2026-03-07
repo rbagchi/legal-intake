@@ -222,11 +222,65 @@ class ReActInterviewAgent(BaseAgent):
         missing = get_missing_fields_for_phase(state)
         reviewed_phases = state.get("reviewed_phases", [])
         phase_in_reviewed = phase.value in reviewed_phases
+
+        # Check for emotional content before showing review - show empathy first
+        messages = state.get("messages", [])
+        last_user_message = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user":
+                last_user_message = msg.get("content", "")
+                break
+
+        domain_context = state.get("issue_data", {}).get("legal_domain")
+        emotional_state = self._empathy.detect_emotional_state(last_user_message)
+
         if (
             not missing
             and not phase_in_reviewed
             and phase not in [AgentPhase.REVIEW, AgentPhase.COMPLETE]
         ):
+            # If emotional content detected, generate acknowledgment before review
+            if emotional_state and any(emotional_state.values()):
+                turn_count = state.get("turn_count", 0)
+                acknowledgment = self._empathy.generate_acknowledgment(
+                    last_user_message,
+                    emotional_state,
+                    domain_context,
+                    turn_count,
+                )
+                if acknowledgment:
+                    interview_config = self._get_interview_config(phase)
+                    review_strategy = (
+                        interview_config.review_strategy if interview_config else "confirm"
+                    )
+
+                    if review_strategy != "skip":
+                        self._awaiting_review_confirmation = True
+                        state["awaiting_review_confirmation"] = True
+
+                        # Generate review with acknowledgment
+                        summary = format_data_summary(
+                            state.get(get_data_key(phase), {}),
+                            phase.value,
+                            domain_context,
+                        )
+                        response = (
+                            f"{acknowledgment}\n\n"
+                            f"Let me review your {get_phase_name(phase)}:\n\n"
+                            f"{summary}\n\n"
+                            f"Is this correct, or would you like to make any changes?"
+                        )
+                        messages = state.get("messages", [])
+                        messages.append({"role": "agent", "content": response})
+                        state["messages"] = messages
+                        state["turn_count"] = state.get("turn_count", 0) + 1
+                        return state, AgentResponse(
+                            content=response,
+                            action_taken=AgentAction.SHOW_REVIEW,
+                            reasoning=self._get_last_reasoning(),
+                        )
+
+            # No emotional content or skip review - proceed normally
             interview_config = self._get_interview_config(phase)
             review_strategy = interview_config.review_strategy if interview_config else "confirm"
 
