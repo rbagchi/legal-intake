@@ -101,6 +101,122 @@ All domain configuration now lives in YAML files:
 
 ---
 
+## Sprint 3: LLM Prompt Engineering & State Persistence
+
+### Sprint Principles
+- **Test-First Approach**: Write tests before implementing features
+- **Unit Tests**: MUST use DumbLLM exclusively (no external API calls)
+- **Prompting Changes**: Use real LLM, test in E2E tests
+- **E2E Tests**: Validate in `/Volumes/video/tmp/playwright/` with transcripts + video
+
+---
+
+### Sprint Goals
+
+#### 1. Fix Conversation Flow Stalling (HIGH)
+- LLM doesn't recognize single-word responses as valid selections
+- Already partially fixed for `preferred_contact` with extraction_hint
+- Need to extend to other enum fields
+
+#### 2. Improve State Persistence (HIGH)  
+- SQLite state persistence works but lacks automated tests
+- Need resilient tests that survive field additions
+
+#### 3. Parameterized Interview Agent (MEDIUM)
+- Make ReActInterviewAgent configurable
+- Move hardcoded logic to config
+
+---
+
+### Sprint Tasks
+
+#### Task 1: Extend Extraction Hints to Other Enum Fields
+**Prerequisite**: None
+**Test-First**: Write unit test with DumbLLM to verify current behavior, then add hint
+**Real LLM**: Test in E2E after fix
+**Files**: `config/agents/contact.yaml`, `src/legal_intake/llm/facade.py`
+
+#### Task 2: Add Preprocessing for Single-Word Responses
+**Prerequisite**: Task 1
+**Test-First**: Unit test with DumbLLM
+**Real LLM**: E2E test
+**Files**: `src/legal_intake/llm/facade.py`
+
+#### Task 3: Add SQLite State Persistence Tests
+**Prerequisite**: None
+**Test-First**: Write test that verifies core data persists (not exact state equality)
+**Files**: `tests/test_database.py`, `tests/test_state.py`
+
+#### Task 4: Parameterize ReActInterviewAgent
+**Prerequisite**: Task 1 & 2
+**Test-First**: Write tests for configurable behavior
+**Files**: `src/legal_intake/agents/react_agent.py`
+
+#### Task 5: E2E Test for Single-Word Responses
+**Prerequisite**: Task 1 & 2
+**Real LLM Only**: Use script from today
+**Output**: `/Volumes/video/tmp/playwright/E2E_TEST_*.{json,mp4}`
+
+---
+
+### Testing Strategy
+
+#### Unit Tests (DumbLLM Only)
+```bash
+# Run unit tests - fast, no API calls
+uv run python -m pytest tests/test_api.py tests/test_dumb_llm.py tests/test_pipeline.py -q
+```
+
+#### Integration Tests (Optional)
+```bash
+# Full test suite - may timeout
+uv run python -m pytest tests/ -q
+```
+
+#### E2E Tests (Real LLM Required)
+```bash
+# Start servers
+uvicorn legal_intake.api.app:get_app --host 127.0.0.1 --port 8000 &
+streamlit run ui/app.py --server.port 8501 &
+
+# Run E2E test
+python test_e2e_full.py
+
+# Output in /Volumes/video/tmp/playwright/
+# - *_api_transcript.json
+# - *_ui_transcript.json  
+# - *.mp4
+```
+
+---
+
+### Definition of Done
+
+- [ ] All enum fields have extraction hints for single-word responses
+- [ ] Single-word "email", "phone", "sms" all extract correctly
+- [ ] SQLite state persistence has automated tests
+- [ ] Tests are resilient to adding new state fields
+- [ ] ReActInterviewAgent is configurable
+- [ ] E2E test runs successfully with real LLM
+- [ ] All unit tests pass (DumbLLM)
+- [ ] Lint passes
+
+---
+
+### Notes
+
+- **Domain-specific code**: Only in `simulator/` package
+- **Models**:
+  - Agent (NVIDIA): `nvidia_nim/moonshotai/kimi-k2-instruct`
+  - User (NVIDIA): `nvidia_nim/meta/llama-4-scout-17b-16e-instruct`
+
+- **Dev Guidelines**:
+  - Use `uv run python` instead of `python`
+  - Run `make lint` and unit tests before committing
+  - Prompt changes require E2E test with real LLM
+
+---
+
 ## Adding a New Domain
 1. Create `config/agents/domains/{new_domain}.yaml` with fields
 2. Add summary to domain YAML for classification
