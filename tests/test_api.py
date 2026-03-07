@@ -1,7 +1,10 @@
 """Tests for API endpoints."""
 
+import os
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ["LLM_PROVIDER"] = "dumb"
 
 from legal_intake.api.app import create_app
 

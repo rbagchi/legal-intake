@@ -13,94 +13,36 @@ All configs are loaded from YAML files. This module provides Pydantic models
 for type safety and delegation functions for backward compatibility.
 """
 
-from pydantic import BaseModel, Field, create_model
+from legal_intake.config.models import (
+    FIELD_TYPE_MAP,
+    DomainDescription,
+    DomainPhaseConfig,
+    FieldConfig,
+    PhaseConfig,
+)
 
-FIELD_TYPE_MAP: dict[str, type] = {
-    "str": str,
-    "string": str,
-    "bool": bool,
-    "boolean": bool,
-    "int": int,
-    "integer": int,
-    "float": float,
-}
-
-
-class DomainDescription(BaseModel):
-    """Description of a legal domain for LLM classification."""
-
-    name: str = Field(description="Domain identifier")
-    display_name: str = Field(description="Human-readable name")
-    summary: str = Field(description="Brief description for LLM classification")
-    keywords: list[str] = Field(default_factory=list, description="Keywords for DumbLLM fallback")
-
-
-class FieldConfig(BaseModel):
-    """Configuration for a single field in an interview phase."""
-
-    name: str = Field(description="Field name in schema")
-    description: str = Field(description="Human-readable description")
-    question: str = Field(description="Question to ask user")
-    required: bool = Field(default=True, description="Whether field is required")
-    type: str = Field(default="str", description="Field type (str, int, float, bool, enum)")
-    enum_values: list[str] | None = Field(default=None, description="Valid values if type is enum")
-    extraction_hint: str | None = Field(
-        default=None, description="Hint for extracting from free text"
-    )
-
-
-class PhaseConfig(BaseModel):
-    """Configuration for an interview phase."""
-
-    name: str = Field(description="Phase name (contact, classification, domain)")
-    system_prompt: str = Field(description="System prompt for the agent")
-    fields: list[FieldConfig] = Field(description="Fields to collect in this phase")
-    confirmation_prompt: str = Field(
-        default="Please review the information above. Would you like to revise anything?",
-        description="Prompt for confirmation",
-    )
-    revision_prompt: str = Field(
-        default="What would you like to revise?",
-        description="Prompt when user wants to revise",
-    )
-
-    def build_schema(self) -> type[BaseModel]:
-        """Build a Pydantic model from field definitions."""
-        field_defs: dict = {}
-        for f in self.fields:
-            field_type = FIELD_TYPE_MAP.get(f.type, str)
-            field_defs[f.name] = (field_type | None, Field(default=None, description=f.description))
-        model_name = f"{self.name.capitalize()}Extraction"
-        return create_model(model_name, __config__={"extra": "forbid"}, **field_defs)
-
-
-class DomainPhaseConfig(BaseModel):
-    """Configuration for domain-specific phase."""
-
-    domain: str = Field(description="Legal domain")
-    system_prompt: str = Field(description="System prompt for domain agent")
-    fields: list[FieldConfig] = Field(description="Domain-specific fields")
-    pre_extract: bool = Field(
-        default=True, description="Whether to extract from prior conversation"
-    )
-    next_steps: str | None = Field(default=None, description="Next steps to show after completion")
-
-    def build_schema(self) -> type[BaseModel]:
-        """Build a Pydantic model from field definitions."""
-        field_defs: dict = {}
-        for f in self.fields:
-            field_type = FIELD_TYPE_MAP.get(f.type, str)
-            field_defs[f.name] = (field_type | None, Field(default=None, description=f.description))
-        model_name = f"{self.domain.replace('_', ' ').title().replace(' ', '')}Extraction"
-        return create_model(model_name, __config__={"extra": "forbid"}, **field_defs)
+# Re-export for backward compatibility
+__all__ = [
+    "DomainDescription",
+    "FieldConfig",
+    "PhaseConfig",
+    "DomainPhaseConfig",
+    "FIELD_TYPE_MAP",
+    "get_default_domain",
+    "get_domain_descriptions_text",
+    "get_phase_config",
+    "get_domain_config",
+    "get_domain_description",
+    "get_all_domains",
+    "register_domain_config",
+]
 
 
 def get_default_domain() -> str:
     """Get default domain from YAML config."""
-    from legal_intake.config import get_all_domain_names
+    from legal_intake.config import get_default_domain as config_get_default_domain
 
-    domains = get_all_domain_names()
-    return domains[0] if domains else "personal_injury"
+    return config_get_default_domain()
 
 
 def get_domain_descriptions_text() -> str:
@@ -118,11 +60,12 @@ def get_phase_config(phase: str) -> PhaseConfig | None:
     try:
         from legal_intake.config import get_phase_config as yaml_get_phase_config
 
-        yaml_config = yaml_get_phase_config(phase)
-        if yaml_config:
+        config = yaml_get_phase_config(phase)
+        if config:
+            # Convert from AgentConfig to PhaseConfig
             return PhaseConfig(
-                name=yaml_config.name or phase,
-                system_prompt=yaml_config.system_prompt,
+                name=config.name or phase,
+                system_prompt=config.system_prompt,
                 fields=[
                     FieldConfig(
                         name=f.name,
@@ -133,11 +76,11 @@ def get_phase_config(phase: str) -> PhaseConfig | None:
                         enum_values=f.enum_values,
                         extraction_hint=f.extraction_hint,
                     )
-                    for f in yaml_config.fields
+                    for f in config.fields
                 ],
-                confirmation_prompt=yaml_config.confirmation_prompt
+                confirmation_prompt=config.confirmation_prompt
                 or "Please review the information above.",
-                revision_prompt=yaml_config.revision_prompt or "What would you like to revise?",
+                revision_prompt=config.revision_prompt or "What would you like to revise?",
             )
     except Exception:
         pass
@@ -149,11 +92,12 @@ def get_domain_config(domain: str) -> DomainPhaseConfig | None:
     try:
         from legal_intake.config import get_domain_config as yaml_get_domain_config
 
-        yaml_config = yaml_get_domain_config(domain)
-        if yaml_config:
+        config = yaml_get_domain_config(domain)
+        if config:
+            # Convert from AgentConfig to DomainPhaseConfig
             return DomainPhaseConfig(
-                domain=yaml_config.domain or domain,
-                system_prompt=yaml_config.system_prompt,
+                domain=config.domain or domain,
+                system_prompt=config.system_prompt,
                 fields=[
                     FieldConfig(
                         name=f.name,
@@ -164,10 +108,10 @@ def get_domain_config(domain: str) -> DomainPhaseConfig | None:
                         enum_values=f.enum_values,
                         extraction_hint=f.extraction_hint,
                     )
-                    for f in yaml_config.fields
+                    for f in config.fields
                 ],
-                pre_extract=yaml_config.pre_extract,
-                next_steps=yaml_config.next_steps if hasattr(yaml_config, "next_steps") else None,
+                pre_extract=config.pre_extract,
+                next_steps=config.next_steps,
             )
     except Exception:
         pass

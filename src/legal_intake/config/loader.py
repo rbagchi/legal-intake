@@ -5,84 +5,14 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, create_model, model_validator
+from pydantic import BaseModel, Field
+
+from legal_intake.config.models import (
+    AgentConfig,
+    DomainDescription,
+)
 
 logger = logging.getLogger(__name__)
-
-FIELD_TYPE_MAP: dict[str, type] = {
-    "string": str,
-    "str": str,
-    "boolean": bool,
-    "bool": bool,
-    "integer": int,
-    "int": int,
-    "float": float,
-}
-
-
-class FieldDefinition(BaseModel):
-    """Configuration for a single field in an agent config."""
-
-    name: str = Field(description="Field name")
-    type: str = Field(default="string", description="Field type")
-    description: str = Field(description="Human-readable description")
-    question: str = Field(default="", description="Question to ask user")
-    required: bool = Field(default=True, description="Whether field is required")
-    enum_values: list[str] | None = Field(default=None, description="Valid values if type is enum")
-    extraction_hint: str | None = Field(default=None, description="Hint for extraction")
-
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_type(cls, data):
-        """Normalize type from 'string' to 'str' for compatibility."""
-        if isinstance(data, dict) and data.get("type") == "string":
-            data["type"] = "str"
-        return data
-
-
-class AgentConfig(BaseModel):
-    """Configuration for an agent (phase or domain)."""
-
-    agent_type: str = Field(description="Agent type (contact, classification, domain)")
-    name: str | None = Field(default=None, description="Phase or domain name")
-    domain: str | None = Field(default=None, description="Domain name if domain agent")
-    display_name: str | None = Field(default=None, description="Human-readable display name")
-    description: str | None = Field(default=None, description="Description")
-    summary: str | None = Field(default=None, description="Short summary for classification")
-    system_prompt: str = Field(description="System prompt for the agent")
-    fields: list[FieldDefinition] = Field(default_factory=list, description="Fields to collect")
-    pre_extract: bool = Field(
-        default=True, description="Whether to extract from prior conversation"
-    )
-    confirmation_prompt: str | None = Field(default=None, description="Confirmation prompt")
-    revision_prompt: str | None = Field(default=None, description="Revision prompt")
-    next_steps: str | None = Field(default=None, description="Next steps after completion")
-
-    @model_validator(mode="before")
-    @classmethod
-    def set_name_from_agent_type(cls, data):
-        """Set name from agent_type if not provided."""
-        if isinstance(data, dict) and not data.get("name") and data.get("agent_type"):
-            data["name"] = data["agent_type"]
-        return data
-
-    @property
-    def phase_name(self) -> str:
-        """Return phase name (alias for agent_type)."""
-        return self.name or self.agent_type
-
-    def build_schema(self) -> type[BaseModel]:
-        """Build a Pydantic model from field definitions."""
-        field_defs: dict = {}
-        for f in self.fields:
-            field_type = FIELD_TYPE_MAP.get(f.type, str)
-            field_defs[f.name] = (field_type | None, Field(default=None, description=f.description))
-        model_name = f"{self.agent_type.capitalize()}Extraction"
-        return create_model(model_name, __config__={"extra": "forbid"}, **field_defs)
-
-    def get_field_names(self) -> list[str]:
-        """Get list of field names."""
-        return [f.name for f in self.fields]
 
 
 class InterviewPromptsConfig(BaseModel):
@@ -194,13 +124,8 @@ def get_domain_description(domain: str) -> dict[str, Any] | None:
     return data.get("domains", {}).get(domain)
 
 
-class DomainDescription:
-    """Simple domain description object."""
-
-    def __init__(self, name: str, display_name: str, summary: str = ""):
-        self.name = name
-        self.display_name = display_name
-        self.summary = summary
+# Remove DomainDescription class since it's now in models.py
+pass
 
 
 def get_domain_info(domain: str) -> DomainDescription | None:

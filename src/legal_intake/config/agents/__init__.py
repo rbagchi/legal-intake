@@ -1,13 +1,15 @@
 """Empty __init__ file for agents directory."""
 
 from ..loader import (
-    AgentConfig,
-    FieldDefinition,
     get_all_domain_names,
     get_classification_agent,
     get_contact_agent,
     get_domain_agent,
     get_interview_prompts,
+)
+from ..models import (
+    AgentConfig,
+    FieldDefinition,
 )
 
 __all__ = [

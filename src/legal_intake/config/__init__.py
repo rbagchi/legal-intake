@@ -1,7 +1,5 @@
 """Config module for agent configurations."""
 
-from legal_intake.schemas.agent_config import get_default_domain
-
 from .interview_prompts import get_interview_prompts
 from .loader import (
     get_all_domain_descriptions,
@@ -16,6 +14,13 @@ from .loader import (
     get_domain_info,
     get_phase_config,
 )
+
+
+def get_default_domain() -> str:
+    """Get default domain from YAML config."""
+    domains = get_all_domain_names()
+    return domains[0] if domains else "personal_injury"
+
 
 __all__ = [
     "get_all_domain_descriptions",
