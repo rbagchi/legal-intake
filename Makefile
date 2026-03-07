@@ -94,6 +94,18 @@ ui-strict-validation:
 ui-diagnostic:
 	uv run python scripts/diagnostic_test.py
 
+ui-e2e-sim:
+	uv run python scripts/e2e_user_simulator.py
+
+ui-e2e-sim-informed:
+	uv run python scripts/e2e_user_simulator.py -p informed
+
+ui-e2e-sim-confused:
+	uv run python scripts/e2e_user_simulator.py -p confused
+
+ui-e2e-sim-suspicious:
+	uv run python scripts/e2e_user_simulator.py -p suspicious
+
 clean:
 	rm -rf .pytest_cache .ruff_cache __pycache__ .venv
 	find . -type d -name "__pycache__" -exec rm -rf {} +

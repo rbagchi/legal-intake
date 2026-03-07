@@ -23,6 +23,12 @@ class InterviewPromptsConfig(BaseModel):
         default_factory=dict, description="Classification prompts"
     )
     contact_prompts: dict[str, str] = Field(default_factory=dict, description="Contact prompts")
+    phase_names: dict[str, str] = Field(
+        default_factory=dict, description="Phase display names mapping"
+    )
+    data_keys: dict[str, str] = Field(
+        default_factory=dict, description="Phase to state data key mapping"
+    )
 
 
 _config_dir: Path | None = None

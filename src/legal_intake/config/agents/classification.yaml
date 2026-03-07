@@ -33,6 +33,7 @@ fields:
       - product_liability
       - insurance
       - auto_insurance
+    extraction_hint: "If user responds with just a domain name like 'personal injury', 'family law', 'employment', 'immigration', etc., treat it as selecting that legal domain. Map common shorthand to full enum values: 'personal injury' -> personal_injury, 'family law' -> family_law, 'employment' -> employment_law, 'landlord' -> landlord_tenant, 'tenant' -> landlord_tenant, 'contract' -> contract_law, 'consumer' -> consumer_legal, 'criminal' -> criminal_defense, 'product liability' -> product_liability, 'insurance' -> insurance, 'auto' -> auto_insurance."
   - name: domain_confirmed
     type: boolean
     description: Domain confirmation

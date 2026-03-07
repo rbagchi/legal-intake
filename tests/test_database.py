@@ -299,3 +299,107 @@ class TestReviewStatePersistence:
         loaded = repo.load_state("review-update-001")
         assert "contact" in loaded.get("reviewed_phases", [])
         assert "classification" in loaded.get("reviewed_phases", [])
+
+
+class TestResilientPersistence:
+    """Tests for resilient state persistence that survive field additions.
+
+    These tests verify CORE data persists without checking exact field equality,
+    making them resilient to future schema changes.
+    """
+
+    @pytest.fixture
+    def repo(self):
+        return get_repository("sqlite:///:memory:")
+
+    def test_contact_data_persists(self, repo):
+        """Test that contact information core fields persist."""
+        state = create_initial_state("core-contact-001")
+        state["contact_data"] = {
+            "full_name": "John Doe",
+            "email": "john@example.com",
+            "phone": "555-1234",
+            "preferred_contact": "email",
+        }
+
+        repo.save_state(state)
+        loaded = repo.load_state("core-contact-001")
+
+        assert loaded is not None
+        assert loaded["session_id"] == "core-contact-001"
+        assert "full_name" in loaded["contact_data"]
+        assert "email" in loaded["contact_data"]
+
+    def test_issue_data_persists(self, repo):
+        """Test that issue classification core fields persist."""
+        state = create_initial_state("core-issue-001")
+        state["issue_data"] = {
+            "issue_summary": "Landlord won't return deposit",
+            "legal_domain": "landlord_tenant",
+        }
+
+        repo.save_state(state)
+        loaded = repo.load_state("core-issue-001")
+
+        assert loaded is not None
+        assert "issue_summary" in loaded["issue_data"]
+        assert "legal_domain" in loaded["issue_data"]
+
+    def test_domain_data_persists(self, repo):
+        """Test that domain-specific data persists."""
+        state = create_initial_state("core-domain-001")
+        state["domain_data"] = {"state": "California", "deposit_amount": 2500}
+
+        repo.save_state(state)
+        loaded = repo.load_state("core-domain-001")
+
+        assert loaded is not None
+        assert "state" in loaded["domain_data"]
+
+    def test_phase_and_turn_count_persist(self, repo):
+        """Test that phase progression data persists."""
+        state = create_initial_state("core-phase-001")
+        state["phase"] = AgentPhase.DOMAIN
+        state["turn_count"] = 10
+
+        repo.save_state(state)
+        loaded = repo.load_state("core-phase-001")
+
+        assert loaded is not None
+        assert loaded["turn_count"] == 10
+        assert loaded["phase"] == AgentPhase.DOMAIN
+
+    def test_messages_persist_across_saves(self, repo):
+        """Test that messages persist across multiple save calls."""
+        state = create_initial_state("core-messages-001")
+        repo.save_state(state)
+
+        repo.save_message("core-messages-001", "agent", "Hello", turn=1)
+        repo.save_message("core-messages-001", "user", "Hi there", turn=2)
+        repo.save_message("core-messages-001", "agent", "How can I help?", turn=3)
+
+        messages = repo.get_messages("core-messages-001")
+        assert len(messages) == 3
+
+    def test_session_listing_includes_all_sessions(self, repo):
+        """Test that all saved sessions appear in listing."""
+        for i in range(10):
+            state = create_initial_state(f"list-{i:03d}")
+            state["contact_data"] = {"full_name": f"User {i}"}
+            repo.save_state(state)
+
+        sessions = repo.list_sessions()
+        session_ids = [s["session_id"] for s in sessions]
+
+        for i in range(10):
+            assert f"list-{i:03d}" in session_ids
+
+    def test_empty_data_roundtrip(self, repo):
+        """Test that state with minimal data survives roundtrip."""
+        state = create_initial_state("empty-001")
+        repo.save_state(state)
+
+        loaded = repo.load_state("empty-001")
+        assert loaded is not None
+        assert loaded["session_id"] == "empty-001"
+        assert loaded["phase"] == AgentPhase.CONTACT

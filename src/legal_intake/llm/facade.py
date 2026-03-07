@@ -317,12 +317,51 @@ class LLMFacade(BaseLLM):
 
             result_dict = {k: v for k, v in data.items() if v is not None}
 
+            result_dict = self._postprocess_enum_fields(text, result_dict, phase, domain)
+
             logger.info(f"[LiteLLM #{call_id}] extract_fields success: {list(result_dict.keys())}")
             return result_dict
 
         except Exception as e:
             logger.error(f"[LiteLLM #{call_id}] extract_fields error: {e}")
             return {}
+
+    def _postprocess_enum_fields(
+        self,
+        text: str,
+        result: dict[str, Any],
+        phase: str,
+        domain: str | None = None,
+    ) -> dict[str, Any]:
+        """Post-process enum fields to handle single-word responses."""
+        text_lower = text.lower().strip()
+        words = text_lower.split()
+
+        if phase == "contact":
+            config = get_phase_config("contact")
+        elif phase == "classification":
+            config = get_phase_config("classification")
+        elif phase == "domain":
+            domain_key = domain or get_default_domain()
+            config = get_domain_config(domain_key)
+        else:
+            return result
+
+        if not config:
+            return result
+
+        for field in config.fields:
+            if (
+                field.type == "enum"
+                and field.enum_values
+                and (field.name not in result or result.get(field.name) is None)
+                and len(words) == 1
+                and words[0] in field.enum_values
+            ):
+                result[field.name] = words[0]
+                logger.info(f"[POSTPROCESS] Single-word match: {field.name}={words[0]}")
+
+        return result
 
     async def classify_review_response(
         self,

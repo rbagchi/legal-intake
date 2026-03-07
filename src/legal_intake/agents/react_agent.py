@@ -29,6 +29,7 @@ from legal_intake.config import (
     get_domain_config,
     get_domain_description,
     get_domain_info,
+    get_interview_prompts,
     get_phase_config,
 )
 from legal_intake.llm.base import BaseLLM
@@ -84,6 +85,24 @@ DATA_KEYS = {
     AgentPhase.CLASSIFICATION: "issue_data",
     AgentPhase.DOMAIN: "domain_data",
 }
+
+
+def get_phase_name(phase: AgentPhase) -> str:
+    """Get phase display name from config or fallback to defaults."""
+    prompts = get_interview_prompts()
+    phase_key = phase.value if isinstance(phase, AgentPhase) else phase
+    if prompts.phase_names and phase_key in prompts.phase_names:
+        return prompts.phase_names[phase_key]
+    return PHASE_NAMES.get(phase, phase_key)
+
+
+def get_data_key(phase: AgentPhase) -> str:
+    """Get data key for phase from config or fallback to defaults."""
+    prompts = get_interview_prompts()
+    phase_key = phase.value if isinstance(phase, AgentPhase) else phase
+    if prompts.data_keys and phase_key in prompts.data_keys:
+        return prompts.data_keys[phase_key]
+    return DATA_KEYS.get(phase, "")
 
 
 class ReActInterviewAgent(BaseAgent):
@@ -265,7 +284,7 @@ class ReActInterviewAgent(BaseAgent):
         self, state: ConversationState, phase: AgentPhase
     ) -> tuple[ConversationState, AgentResponse]:
         """Generate a review/confirmation response for the current phase."""
-        data = state.get(DATA_KEYS.get(phase, ""), {})
+        data = state.get(get_data_key(phase), {})
 
         if phase == AgentPhase.DOMAIN:
             issue_data = state.get("issue_data", {})
@@ -292,7 +311,7 @@ class ReActInterviewAgent(BaseAgent):
             )
         else:
             response = (
-                f"Let me review your {PHASE_NAMES.get(phase, 'information')}:\n\n"
+                f"Let me review your {get_phase_name(phase)}:\n\n"
                 f"{summary}\n\n"
                 f"Is this correct, or would you like to make any changes?"
             )
@@ -380,7 +399,7 @@ class ReActInterviewAgent(BaseAgent):
             Tuple of (updated_state, optional_response).
             If response is not None, it should be returned immediately.
         """
-        data_key = DATA_KEYS.get(phase, "")
+        data_key = get_data_key(phase)
         current_data = state.get(data_key, {})
 
         domain = state.get("issue_data", {}).get("legal_domain")

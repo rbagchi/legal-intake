@@ -1,6 +1,17 @@
 agent_type: interview_prompts
 description: Global interview loop prompts (gather, review, edit) - not domain-specific
 
+phase_names:
+  contact: "contact information"
+  classification: "issue classification"
+  domain: "case details"
+  review: "complete intake"
+
+data_keys:
+  contact: "contact_data"
+  classification: "issue_data"
+  domain: "domain_data"
+
 empathy_framework:
   acknowledgment_patterns:
     - "I understand this must be a difficult time for you."
