@@ -64,6 +64,54 @@ def convert_to_mp4(webm_path):
     return mp4_path
 
 
+DOMAIN_PROFILES = {
+    "personal_injury": {
+        "name": "Jordan Mitchell",
+        "email": "jordan.mitchell@email.com",
+        "phone": "555-234-5678",
+        "preferred_contact": "email",
+        "issue_summary": "I was hit by a car while crossing the street. I have whiplash and a broken arm. The driver ran a red light.",
+        "domain_answers": {
+            "state": "California",
+            "incident_date": "2024-12-15",
+            "injury_type": "whiplash, broken arm",
+        },
+    },
+    "landlord_tenant": {
+        "name": "Sarah Chen",
+        "email": "sarah.chen@email.com",
+        "phone": "555-123-4567",
+        "preferred_contact": "email",
+        "issue_summary": "My landlord is refusing to return my security deposit of $2,200. The apartment was in good condition when I moved out but they claim there are damages.",
+        "domain_answers": {
+            "state": "New York",
+            "deposit_amount": "$2,200",
+            "has_written_lease": "yes",
+        },
+    },
+    "immigration": {
+        "name": "Maria Garcia",
+        "email": "maria.garcia@email.com",
+        "phone": "555-987-6543",
+        "preferred_contact": "phone",
+        "issue_summary": "I need help with my visa application. It's expiring in 60 days and I don't know what options I have.",
+        "domain_answers": {"state": "Texas", "visa_type": "H-1B", "expiration_date": "2024-05-15"},
+    },
+    "employment": {
+        "name": "David Kim",
+        "email": "david.kim@email.com",
+        "phone": "555-456-7890",
+        "preferred_contact": "email",
+        "issue_summary": "I was wrongfully terminated from my job. They fired me without warning and didn't give me a reason.",
+        "domain_answers": {
+            "state": "Washington",
+            "employment_type": "full-time",
+            "has_documentation": "no",
+        },
+    },
+}
+
+
 async def run_ui_with_simulator(
     output_dir,
     personality="informed",
@@ -72,6 +120,7 @@ async def run_ui_with_simulator(
     agent_model="moonshotai/kimi-k2-instruct-0905",
     user_provider="groq",
     user_model="moonshotai/kimi-k2-instruct-0905",
+    domain="personal_injury",
 ):
     """Run UI test with LlamaUser simulator via Playwright."""
     from legal_intake.llm.base import LLMConfig
@@ -92,22 +141,15 @@ async def run_ui_with_simulator(
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     video_name = f"E2E_USER_SIM_{timestamp}"
 
-    # Setup profile
+    # Setup profile based on domain
+    domain_config = DOMAIN_PROFILES.get(domain, DOMAIN_PROFILES["personal_injury"])
     profile = UserProfileData(
-        name="Jordan Mitchell",
-        email="jordan.mitchell@email.com",
-        phone="555-234-5678",
-        preferred_contact="email",
-        issue_summary=(
-            "I was hit by a car while crossing the street. "
-            "I have whiplash and a broken arm. "
-            "The driver ran a red light."
-        ),
-        domain_answers={
-            "state": "California",
-            "incident_date": "2024-12-15",
-            "injury_type": "whiplash, broken arm",
-        },
+        name=domain_config["name"],
+        email=domain_config["email"],
+        phone=domain_config["phone"],
+        preferred_contact=domain_config["preferred_contact"],
+        issue_summary=domain_config["issue_summary"],
+        domain_answers=domain_config["domain_answers"],
     )
 
     personality_type = PersonalityType(personality)
@@ -370,6 +412,12 @@ async def main():
         default="moonshotai/kimi-k2-instruct-0905",
         help="User simulator model",
     )
+    parser.add_argument(
+        "--domain",
+        choices=list(DOMAIN_PROFILES.keys()),
+        default="personal_injury",
+        help="Legal domain to test (determines user profile)",
+    )
     args = parser.parse_args()
 
     # Validate API keys
@@ -401,6 +449,7 @@ async def main():
         agent_model=args.agent_model,
         user_provider=args.user_provider,
         user_model=args.user_model,
+        domain=args.domain,
     )
 
     print("\n" + "=" * 60)
