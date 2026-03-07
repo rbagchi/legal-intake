@@ -56,3 +56,6 @@ Thumbs.db
 
 # MyPy
 .mypy_cache/
+
+# OpenCode
+.opencode/
