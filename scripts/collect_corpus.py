@@ -35,6 +35,105 @@ from legal_intake.state.conversation import (
 )
 
 
+def score_conversation(conv_log: list, domain: str) -> dict:
+    """Score conversation on key quality axes.
+
+    Returns scores 0-100 for each axis.
+    """
+    scores = {
+        "fluidity": 50,
+        "empathy": 50,
+        "helpfulness": 50,
+        "relevance": 50,
+        "completion": 0,
+    }
+
+    if not conv_log:
+        return scores
+
+    agent_turns = [e for e in conv_log if e["role"] == "agent"]
+    user_turns = [e for e in conv_log if e["role"] == "user"]
+
+    if not agent_turns:
+        return scores
+
+    # Completion score (did they get to COMPLETE phase)
+    last_phase = conv_log[-1].get("phase", "unknown") if conv_log else "unknown"
+    scores["completion"] = 100 if last_phase == "complete" else 30
+
+    # Fluidity: check for abrupt endings, loops, repetitions
+    fluidity_issues = 0
+    recent_agent_contents = []
+    for entry in conv_log:
+        if entry["role"] == "agent":
+            content = entry.get("content", "")[:100].lower()
+            if content in recent_agent_contents:
+                fluidity_issues += 1
+            recent_agent_contents.append(content)
+            if len(recent_agent_contents) > 5:
+                recent_agent_contents.pop(0)
+
+    fluidity_score = max(0, 100 - fluidity_issues * 15)
+    scores["fluidity"] = fluidity_score
+
+    # Empathy: check for empathy keywords and acknowledgment
+    empathy_indicators = [
+        "understand",
+        "sorry",
+        "thank you",
+        "i hear",
+        "difficult",
+        "stress",
+        "overwhelm",
+        "worry",
+        "concern",
+        "support",
+        "help",
+        "reassur",
+    ]
+
+    empathy_count = 0
+    for entry in conv_log:
+        if entry["role"] == "agent":
+            content = entry.get("content", "").lower()
+            if any(word in content for word in empathy_indicators):
+                empathy_count += 1
+
+    empathy_score = min(100, 40 + empathy_count * 10)
+    scores["empathy"] = empathy_score
+
+    # Helpfulness: check for questions asked vs answered
+    questions_asked = sum(1 for e in agent_turns if "?" in e.get("content", ""))
+    answers_provided = len(user_turns)
+
+    helpfulness_score = 50
+    if questions_asked > 0:
+        answer_ratio = min(1.0, answers_provided / questions_asked)
+        helpfulness_score = 50 + int(answer_ratio * 40)
+    scores["helpfulness"] = helpfulness_score
+
+    # Relevance: check for domain-appropriate responses
+    domain_keywords = {
+        "personal_injury": ["injury", "accident", "car", "doctor", "treatment", "recovery"],
+        "landlord_tenant": ["landlord", "deposit", "lease", "rental", "eviction", "tenant"],
+        "immigration": ["visa", "immigration", "citizen", "application", "status", "deadline"],
+        "employment": ["job", "work", "employer", "termination", "wages", "discrimination"],
+    }
+
+    relevant_count = 0
+    keywords = domain_keywords.get(domain, [])
+    for entry in conv_log:
+        if entry["role"] == "agent":
+            content = entry.get("content", "").lower()
+            if any(kw in content for kw in keywords):
+                relevant_count += 1
+
+    relevance_score = min(100, 30 + relevant_count * 12)
+    scores["relevance"] = relevance_score
+
+    return scores
+
+
 DOMAINS = {
     "personal_injury": {
         "issue_summary": "I was hit by a car while crossing the street. I have whiplash and a broken arm. The driver ran a red light.",
@@ -80,6 +179,7 @@ def format_conversation_markdown(
     success: bool,
     turns: int,
     conv_log: list,
+    scores: dict | None = None,
 ) -> str:
     """Format conversation as markdown."""
     lines = [
@@ -91,9 +191,26 @@ def format_conversation_markdown(
         f"**Status:** {'✅ Complete' if success else '❌ Incomplete'}",
         f"**Turns:** {turns}",
         f"",
-        f"---",
-        f"",
     ]
+
+    if scores:
+        lines.extend(
+            [
+                f"## Scores",
+                f"",
+                f"| Metric | Score |",
+                f"|--------|-------|",
+                f"| Fluidity | {scores.get('fluidity', 0)}/100 |",
+                f"| Empathy | {scores.get('empathy', 0)}/100 |",
+                f"| Helpfulness | {scores.get('helpfulness', 0)}/100 |",
+                f"| Relevance | {scores.get('relevance', 0)}/100 |",
+                f"| Completion | {scores.get('completion', 0)}/100 |",
+                f"",
+            ]
+        )
+
+    lines.append(f"---")
+    lines.append("")
 
     for entry in conv_log:
         role = "**User**" if entry["role"] == "user" else "**Agent**"
@@ -154,7 +271,17 @@ async def run_conversation(
         while state.get("phase") != AgentPhase.COMPLETE and turn < max_turns:
             state, response = await pipeline.process_message(state, user_message)
             agent_message = response.content
-            conv_log.append({"turn": turn + 1, "role": "agent", "content": agent_message})
+            phase_val = state.get("phase")
+            phase_str = (
+                phase_val.value
+                if hasattr(phase_val, "value")
+                else str(phase_val)
+                if phase_val
+                else "unknown"
+            )
+            conv_log.append(
+                {"turn": turn + 1, "role": "agent", "content": agent_message, "phase": phase_str}
+            )
 
             if state.get("phase") == AgentPhase.COMPLETE:
                 break
@@ -164,11 +291,27 @@ async def run_conversation(
             conv_log.append({"turn": turn + 1.5, "role": "user", "content": user_message})
             turn += 1
 
-        return True, turn, session_id, conv_log
+        final_phase = state.get("phase")
+        final_phase_str = (
+            final_phase.value
+            if hasattr(final_phase, "value")
+            else str(final_phase)
+            if final_phase
+            else "unknown"
+        )
+        return True, turn, session_id, conv_log, final_phase_str
 
     except Exception as e:
         print(f"Error in {domain}/{personality.value}: {e}")
-        return False, turn, session_id, conv_log
+        final_phase = state.get("phase")
+        final_phase_str = (
+            final_phase.value
+            if hasattr(final_phase, "value")
+            else str(final_phase)
+            if final_phase
+            else "unknown"
+        )
+        return False, turn, session_id, conv_log, final_phase_str
     finally:
         user.close()
         llm.close()
@@ -198,6 +341,7 @@ async def main():
     print()
 
     results = []
+    all_scores = []
 
     for domain in args.domains:
         for personality_name in args.personalities:
@@ -209,13 +353,16 @@ async def main():
 
             print(f"Running: {domain} / {personality_name}...", end=" ")
 
-            success, turns, session_id, conv_log = await run_conversation(
+            success, turns, session_id, conv_log, final_phase = await run_conversation(
                 domain, personality, args.max_turns
             )
 
-            # Save to markdown
+            # Generate scores
+            scores = score_conversation(conv_log, domain)
+
+            # Save to markdown with scores
             markdown = format_conversation_markdown(
-                domain, personality_name, session_id, success, turns, conv_log
+                domain, personality_name, session_id, success, turns, conv_log, scores
             )
 
             filename = f"{domain}_{personality_name}_{session_id}.md"
@@ -223,13 +370,37 @@ async def main():
             filepath.write_text(markdown)
 
             status = "✅" if success else "❌"
-            print(f"{status} ({turns} turns) -> {filename}")
+            print(
+                f"{status} ({turns} turns, F:{scores['fluidity']} E:{scores['empathy']} H:{scores['helpfulness']} R:{scores['relevance']}) -> {filename}"
+            )
 
-            results.append((domain, personality_name, success, turns))
+            results.append(
+                {
+                    "domain": domain,
+                    "personality": personality_name,
+                    "success": success,
+                    "turns": turns,
+                    "session_id": session_id,
+                    "final_phase": final_phase,
+                    "scores": scores,
+                }
+            )
+            all_scores.append(scores)
 
             await asyncio.sleep(1)  # Rate limit
 
-    # Save summary
+    # Calculate aggregate scores
+    if all_scores:
+        avg_scores = {
+            "fluidity": sum(s["fluidity"] for s in all_scores) / len(all_scores),
+            "empathy": sum(s["empathy"] for s in all_scores) / len(all_scores),
+            "helpfulness": sum(s["helpfulness"] for s in all_scores) / len(all_scores),
+            "relevance": sum(s["relevance"] for s in all_scores) / len(all_scores),
+            "completion": sum(s["completion"] for s in all_scores) / len(all_scores),
+        }
+        results.append({"_aggregates": avg_scores})
+
+    # Save summary with scores
     summary_path = output_dir / "summary.json"
     summary_path.write_text(json.dumps(results, indent=2))
 
