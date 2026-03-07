@@ -106,6 +106,9 @@ ui-e2e-sim-confused:
 ui-e2e-sim-suspicious:
 	uv run python scripts/e2e_user_simulator.py -p suspicious
 
+admin:
+	uv run streamlit run ui/admin.py --server.port 8502
+
 clean:
 	rm -rf .pytest_cache .ruff_cache __pycache__ .venv
 	find . -type d -name "__pycache__" -exec rm -rf {} +

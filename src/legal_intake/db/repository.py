@@ -263,7 +263,30 @@ class ConversationRepository:
                 "phase": s.phase,
                 "turn_count": s.turn_count,
                 "quality_score": s.quality_score,
-                "updated_at": s.updated_at.isoformat(),
+                "confidence_score": s.confidence_score,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+            }
+            for s in sessions
+        ]
+
+    def get_all_sessions(self) -> list[dict[str, Any]]:
+        """Get all sessions (no limit)."""
+        sessions = (
+            self.session.query(ConversationSession)
+            .order_by(ConversationSession.updated_at.desc())
+            .all()
+        )
+
+        return [
+            {
+                "session_id": s.session_id,
+                "phase": s.phase,
+                "turn_count": s.turn_count,
+                "quality_score": s.quality_score,
+                "confidence_score": s.confidence_score,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
             }
             for s in sessions
         ]

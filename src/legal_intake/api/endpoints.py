@@ -36,12 +36,6 @@ class DiagnosticsResponse(BaseModel):
 router = APIRouter()
 
 
-class StartSessionRequest(BaseModel):
-    initial_message: str | None = Field(
-        None, description="Optional first message to start the conversation"
-    )
-
-
 class StartSessionResponse(BaseModel):
     session_id: str
     phase: str
@@ -111,9 +105,17 @@ async def diagnostics() -> DiagnosticsResponse:
     )
 
 
+@router.get("/sessions")
+async def get_sessions(
+    repo: ConversationRepository = Depends(get_repository_dep),
+) -> dict:
+    """Get all sessions for admin UI."""
+    sessions = repo.get_all_sessions()
+    return {"sessions": sessions}
+
+
 @router.post("/session/start", response_model=StartSessionResponse)
 async def start_session(
-    request: StartSessionRequest,
     repo: ConversationRepository = Depends(get_repository_dep),
 ) -> StartSessionResponse:
     session_id = str(uuid.uuid4())
@@ -123,15 +125,10 @@ async def start_session(
     config = AgentConfig()
     pipeline = IntakePipeline(llm, config)
 
-    if request.initial_message:
-        state, agent_response = await pipeline.process_message(state, request.initial_message)
-        message = agent_response.content
-        repo.save_message(session_id, "user", request.initial_message, 0)
-        repo.save_message(session_id, "agent", message, 0)
-    else:
-        state, agent_response = await pipeline.process_message(state, "")
-        message = agent_response.content
-        repo.save_message(session_id, "agent", message, 0)
+    # Always start with empty message to trigger intro generation
+    state, agent_response = await pipeline.process_message(state, "")
+    message = agent_response.content
+    repo.save_message(session_id, "agent", message, 0)
 
     repo.save_state(state)
 
