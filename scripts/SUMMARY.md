@@ -8,12 +8,6 @@ This directory contains Python scripts for testing, debugging, and maintaining t
 
 Full end-to-end test that validates the complete conversation flow via both API and UI.
 
-**Features:**
-- Runs conversation through API (11 turns)
-- Records UI interaction with Playwright
-- Extracts conversation transcript from UI
-- Converts video to MP4
-
 **Usage:**
 ```bash
 # Start API server
@@ -22,8 +16,11 @@ uvicorn legal_intake.api.app:get_app --host 127.0.0.1 --port 8000 &
 # Start Streamlit UI
 streamlit run ui/app.py --server.port 8501 &
 
-# Run E2E test
-python test_e2e_full.py
+# Run E2E test (default output: /Volumes/video/tmp/playwright/)
+python scripts/test_e2e_full.py
+
+# Or specify custom output directory
+python scripts/test_e2e_full.py --output-dir /path/to/output/
 ```
 
 **Output Files (in `/Volumes/video/tmp/playwright/`):**
