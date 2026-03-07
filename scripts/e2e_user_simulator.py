@@ -145,13 +145,21 @@ async def run_ui_with_simulator(
             print("✅ UI Loaded")
             await page.wait_for_timeout(3000)
 
-            # Start conversation
-            print(f"🎭 Starting {personality} personality simulation...")
-            user_message = await user.start_conversation()
-            transcript.append({"turn": 0, "role": "user", "content": user_message})
-            print(f"   User: {user_message[:60]}...")
+            # Get first agent response - this will have the contact intro with CTA for name
+            state, response = await pipeline.process_message(state, "")
+            agent_message = response.content
+            transcript.append({"turn": 0, "role": "agent", "content": agent_message})
 
-            turn = 0
+            print(
+                f"   Turn 0: phase={state.get('phase')}, completion={calculate_completion_percent(state):.0f}%"
+            )
+
+            # Now generate user response - pass the CTA so user responds to it
+            user_message = await user.start_conversation(agent_message)
+            transcript.append({"turn": 0.5, "role": "user", "content": user_message})
+            print(f"   User (responding to CTA): {user_message[:60]}...")
+
+            turn = 1
             while state.get("phase") != AgentPhase.COMPLETE and turn < max_turns:
                 # Send to agent via pipeline
                 state, response = await pipeline.process_message(state, user_message)
@@ -185,7 +193,9 @@ async def run_ui_with_simulator(
                     await page.wait_for_timeout(3000)
 
                 # Get next user response
+                print(f"   🤖 Agent message to user sim: {agent_message[:80]}...")
                 user_response = await user.respond(agent_message)
+                print(f"   📥 User sim response: {user_response[:80]}...")
                 user_message = user_response
                 transcript.append({"turn": turn + 0.5, "role": "user", "content": user_message})
                 turn += 1

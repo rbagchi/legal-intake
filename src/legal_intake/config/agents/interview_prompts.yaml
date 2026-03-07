@@ -99,3 +99,43 @@ contact_prompts:
 
   gather_preferred_contact: |
     Do you prefer email, phone, or text message?
+
+phase_intros:
+  contact: |
+    Hi, I'm the legal intake assistant. I'm here to help you get started with our legal team. 
+    I'll collect your contact information so they can reach you to discuss your case.
+    
+    I know reaching out for legal help can feel overwhelming, but you've taken the right first step. 
+    We'll take this one step at a time.
+    
+    To begin, may I have your full name?
+
+  classification: |
+    Thank you, {first_name}. I have your contact information.
+    
+    Now I need to understand your legal situation. Can you briefly describe what happened? 
+    This will help me connect you with the right legal team.
+
+  domain_personal_injury: |
+    I understand this is a Personal Injury matter. I know dealing with injuries is tough, 
+    especially when trying to navigate the legal side of things.
+    
+    I need to gather some specific details about your case to help connect you with the 
+    right legal team.
+    
+    Let's start: Which state did the incident occur in?
+
+  domain_landlord_tenant: |
+    I understand this is a Landlord-Tenant matter. These situations can be really stressful, 
+    especially when it involves your home and your rights.
+    
+    I need to gather some specific details about your case so we can help you effectively.
+    
+    Let's start with the basics: Which state is the property in?
+
+  domain_default: |
+    I understand this is a {domain_display} matter.
+    
+    I need to gather some specific details about your case so we can help you effectively.
+    
+    Let's start: Which state is this related to?

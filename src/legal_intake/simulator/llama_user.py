@@ -25,10 +25,12 @@ class PersonalityType(StrEnum):
 
 PERSONALITY_PROMPTS: dict[PersonalityType, str] = {
     PersonalityType.INFORMED: """You are a well-informed user seeking legal help. You:
+- READ each question carefully and answer it DIRECTLY
 - Provide clear, organized answers to questions
 - Give complete information when asked
-- Ask clarifying questions when needed
-- Stay focused on the legal matter
+- If asked for your name, provide just your name
+- If asked for email/phone, provide just that information
+- Stay focused on answering what was asked
 - Are cooperative and polite
 - Understand basic legal concepts related to your issue
 - When asked "Is this correct?", confirm or provide corrections clearly
@@ -202,13 +204,23 @@ class LlamaUser:
 YOUR PROFILE (use this information when answering questions):
 {profile_context}
 
+CRITICAL - HOW TO RESPOND:
+- READ the agent's question CAREFULLY
+- Answer the SPECIFIC question being asked
+- If asked for your NAME, respond with just your name
+- If asked for EMAIL, respond with just your email  
+- If asked for PHONE, respond with just your phone number
+- If asked "Is this correct?", respond "Yes, that's correct" or "No, actually..." with correction
+- DO NOT provide information they haven't asked for yet
+- DO NOT repeat your legal issue unless they ask about it
+
 IMPORTANT RULES:
 1. Stay in character - you are the USER, not the assistant
-2. Answer questions about yourself based on your profile
-3. If you don't know something, respond naturally based on your personality
-4. Keep responses conversational - 1-3 sentences typically
+2. Respond to what was ASKED, not what you want to say
+3. Keep responses brief and direct - answer the question
+4. If you don't know something, respond naturally based on your personality
 5. Never break character or mention being an AI
-6. Respond as if you are talking to a legal intake assistant"""
+6. You are talking to a legal intake assistant who is helping you"""
 
     async def _call_llm(self, messages: list[dict[str, str]], temperature: float = 0.8) -> str:
         self._call_count += 1
@@ -240,15 +252,12 @@ IMPORTANT RULES:
         messages: list[dict[str, str]] = [
             {"role": "system", "content": self._build_system_prompt()}
         ]
-        # Add conversation history with correct roles
         for msg in self.conversation_history:
             messages.append(msg)
-        # Add agent message as user role (user is responding to assistant)
         messages.append({"role": "user", "content": agent_message})
 
         try:
             user_response = await self._call_llm(messages, temperature=0.8)
-            # Add to history: agent message as assistant, user response as user
             self.conversation_history.append({"role": "assistant", "content": agent_message})
             self.conversation_history.append({"role": "user", "content": user_response})
             return user_response
@@ -256,23 +265,28 @@ IMPORTANT RULES:
             logger.error(f"[LlamaUser] Error: {e}")
             return "I'm not sure."
 
-    async def start_conversation(self) -> str:
+    async def start_conversation(self, agent_cta: str | None = None) -> str:
         self.turn_count = 1
 
-        system_prompt = f"""{self._build_system_prompt()}
+        # If agent sent a CTA (question), respond directly to it
+        if agent_cta:
+            agent_lower = agent_cta.lower()
 
-You are starting a conversation with a legal intake assistant.
-Send your first message seeking help. Keep it brief - 1-2 sentences."""
+            # Detect what the agent is asking for
+            if "name" in agent_lower and "full name" in agent_lower or "name" in agent_lower:
+                return self.profile.name
+            elif "email" in agent_lower:
+                return self.profile.email
+            elif "phone" in agent_lower or "number" in agent_lower:
+                return self.profile.phone
+            elif "prefer" in agent_lower and "contact" in agent_lower:
+                return self.profile.preferred_contact
+            else:
+                # Fall back to brief greeting if we can't detect the question
+                return "Hi, I need some legal help."
 
-        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
-
-        try:
-            initial_message = await self._call_llm(messages, temperature=0.9)
-            self.conversation_history.append({"role": "user", "content": initial_message})
-            return initial_message
-        except Exception as e:
-            logger.error(f"[LlamaUser] Error: {e}")
-            return f"Hi, I need help with a legal issue. {self.profile.issue_summary}"
+        # No CTA provided - just give a brief greeting
+        return "Hi, I need some legal help."
 
     def reset(self) -> None:
         self.conversation_history = []

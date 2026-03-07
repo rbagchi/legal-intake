@@ -29,6 +29,9 @@ class InterviewPromptsConfig(BaseModel):
     data_keys: dict[str, str] = Field(
         default_factory=dict, description="Phase to state data key mapping"
     )
+    phase_intros: dict[str, str] = Field(
+        default_factory=dict, description="Phase introduction templates"
+    )
 
 
 _config_dir: Path | None = None

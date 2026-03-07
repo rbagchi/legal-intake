@@ -231,41 +231,32 @@ python test_e2e_full.py
 
 ---
 
-## Sprint 4: Contextual Phase Transitions & Empathy Detection (PLANNED)
+## Sprint 4: Contextual Phase Transitions & Empathy Detection (IN PROGRESS)
 
 ### Sprint Goals
 
-#### 1. Contextual Phase Introductions (HIGH)
-Each interview phase should provide clear context and call-to-action:
-- **Contact phase**: Warm greeting, explain process, ask for name
-- **Classification phase**: Acknowledge contact collected, pivot to issue
-- **Domain phase**: Acknowledge classification, pivot to case details
+#### 1. Contextual Phase Transitions (HIGH) ✅ COMPLETE
+Each interview phase provides clear context and call-to-action:
+- **Contact phase**: Warm greeting, explain process, ask for name ✅
+- **Classification phase**: Acknowledge contact collected, pivot to issue ✅
+- **Domain phase**: Acknowledge classification, pivot to case details ✅
 
-**Requirements:**
-- Warm and professional tone (configurable)
-- Efficient acknowledgment of known context
-- Clear call-to-action about what will be collected
-- Config-driven (not hardcoded)
-- Adapt based on existing conversation context
+**Implementation Completed:**
+- Added `_generate_contextual_intro()` in `react_agent.py` reading from YAML config
+- Contact: Warm greeting, explains process, acknowledges overwhelm, asks for name
+- Classification: Thanks user by name, acknowledges contact info collected, pivots to issue
+- Domain: Acknowledges legal domain, provides empathy note, states what details are needed
+- Domain-specific adaptation: Different templates for personal_injury, landlord_tenant, default
+- State tracking: `_last_processed_phase` prevents duplicate intros
+- Smart transition detection: Skips intro if phase already reviewed
+- User simulator: Improved prompt to read and respond to agent's actual questions
 
-**Example Flow:**
-```
-CONTACT: "Hi, I'm the legal intake assistant. I'll collect your contact 
-information so our team can reach you. To start, may I have your name?"
-
-CLASSIFICATION: "Thank you, Jordan. I have your contact information. 
-Now I need to understand your legal issue. Can you briefly describe what happened?"
-
-DOMAIN: "Great. I understand this is a personal injury case. 
-Now I need to gather some specific details about your case. 
-Which state did the incident occur in?"
-```
-
-**Implementation:**
-- Add `intro_prompt` to phase configs (contact.yaml, classification.yaml)
-- Add `handoff_prompt` for transitions between phases
-- Modify ReActInterviewAgent to use context-aware intros
-- Keep templates in YAML, logic in Python
+**Test Coverage:**
+- 9 new tests in `tests/test_phase_transitions.py` - all passing
+- E2E test with real LLM: `E2E_USER_SIM_20260307_063858.mp4` (58 seconds, natural flow)
+- Validates warm intros, name usage, domain adaptation, user responses to CTAs
+- Ensures intros only on first turn of each phase
+- Verifies phase transition detection works correctly
 
 #### 2. Empathy Detection (MEDIUM)
 - Automated empathy scoring in conversations
@@ -288,16 +279,20 @@ Which state did the incident occur in?"
 
 ### Definition of Done - Sprint 4
 
-- [ ] Contact phase has warm intro with clear call-to-action
-- [ ] Classification phase acknowledges contact info collected
-- [ ] Domain phase acknowledges classification and states what it needs
-- [ ] Phase intros are config-driven (YAML)
-- [ ] Tone is warm and professional throughout
+#### Contextual Phase Transitions ✅ COMPLETE
+- [x] Contact phase has warm intro with clear call-to-action
+- [x] Classification phase acknowledges contact info collected
+- [x] Domain phase acknowledges classification and states what it needs
+- [x] Phase intros are config-driven (YAML) - Templates in `interview_prompts.yaml`
+- [x] Tone is warm and professional throughout
+- [x] E2E test runs successfully with video + natural conversation
+- [x] All unit tests pass - 307 tests
+- [x] Lint passes
+
+#### Remaining Sprint 4 Items
 - [ ] Empathy detection working with real LLM
 - [ ] Admin interface allows viewing intakes
 - [ ] E2E tests cover multiple domains
-- [ ] All unit tests pass
-- [ ] Lint passes
 
 ---
 
