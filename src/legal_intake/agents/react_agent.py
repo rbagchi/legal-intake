@@ -23,6 +23,7 @@ from legal_intake.agents.tools import (
     extract_and_store,
     get_missing_fields,
 )
+from legal_intake.tools.schema_tools import get_field_requirements
 from legal_intake.config import (
     get_default_domain,
     get_domain_config,
@@ -106,6 +107,46 @@ class ReActInterviewAgent(BaseAgent):
         prompts = get_interview_prompts()
         return getattr(prompts, "empathy_framework", None)
 
+    def _get_interview_config(self, phase: AgentPhase):
+        """Get interview config for the current phase."""
+        from legal_intake.config import get_phase_config, get_domain_config, get_default_domain
+
+        phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
+
+        if phase_str == "domain":
+            domain = get_default_domain()
+            config = get_domain_config(domain)
+        else:
+            config = get_phase_config(phase_str)
+
+        if config and config.interview_config:
+            return config.interview_config
+        return None
+
+    def _get_next_fields_for_strategy(
+        self, missing_fields: list[str], strategy: str | None, state: ConversationState
+    ) -> list[str]:
+        """Get the next fields to ask about based on gather strategy.
+
+        Args:
+            missing_fields: List of missing required fields
+            strategy: gather_strategy from config (sequential, batch, adaptive)
+            state: Current conversation state
+
+        Returns:
+            List of field names to ask about
+        """
+        if not strategy or strategy == "sequential":
+            return missing_fields[:1] if missing_fields else []
+        elif strategy == "batch":
+            return missing_fields
+        elif strategy == "adaptive":
+            turn_count = state.get("turn_count", 0)
+            if turn_count < 2:
+                return missing_fields[:2] if len(missing_fields) >= 2 else missing_fields
+            return missing_fields[:1]
+        return missing_fields[:1]
+
     async def process_turn(
         self,
         state: ConversationState,
@@ -186,9 +227,24 @@ class ReActInterviewAgent(BaseAgent):
             and not phase_in_reviewed
             and phase not in [AgentPhase.REVIEW, AgentPhase.COMPLETE]
         ):
-            self._awaiting_review_confirmation = True
-            state["awaiting_review_confirmation"] = True
-            return self._generate_review_response(state, phase)
+            interview_config = self._get_interview_config(phase)
+            review_strategy = interview_config.review_strategy if interview_config else "confirm"
+
+            if review_strategy == "skip":
+                state["reviewed_phases"] = list(self._reviewed_phases) + [
+                    phase.value if isinstance(phase, AgentPhase) else phase
+                ]
+                if phase == AgentPhase.DOMAIN:
+                    state["reviewed_phases"] = state.get("reviewed_phases", []) + [
+                        "contact",
+                        "classification",
+                        "domain",
+                    ]
+                self._reviewed_phases.add(phase)
+            else:
+                self._awaiting_review_confirmation = True
+                state["awaiting_review_confirmation"] = True
+                return self._generate_review_response(state, phase)
 
         # Check if we can transition
         if await self._can_transition(state):
@@ -253,6 +309,29 @@ class ReActInterviewAgent(BaseAgent):
         question_text = (
             question_result["question"] or "I have all the information I need. Let me review."
         )
+
+        current_phase = state.get("phase", AgentPhase.CONTACT)
+        interview_config = self._get_interview_config(current_phase)
+        gather_strategy = interview_config.gather_strategy if interview_config else "sequential"
+
+        if gather_strategy == "batch":
+            missing = get_missing_fields_for_phase(state)
+            if len(missing) > 1:
+                additional_fields = missing[1:]
+                additional_questions = []
+                for field in additional_fields:
+                    field_info = get_field_requirements(
+                        field,
+                        current_phase.value
+                        if isinstance(current_phase, AgentPhase)
+                        else str(current_phase),
+                        None,
+                    )
+                    additional_questions.append(
+                        field_info.get("question", f"What is your {field}?")
+                    )
+                if additional_questions:
+                    question_text = question_text + "\n\n" + "\n\n".join(additional_questions)
 
         domain_context = state.get("issue_data", {}).get("legal_domain")
         if domain_context:

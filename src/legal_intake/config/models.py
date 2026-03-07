@@ -144,6 +144,11 @@ class AgentConfig(BaseModel):
         default=None, description="Template for displaying phase data during review"
     )
 
+    # Interview behavior configuration
+    interview_config: InterviewConfig | None = Field(
+        default=None, description="Interview behavior settings"
+    )
+
     @model_validator(mode="before")
     @classmethod
     def set_name_from_agent_type(cls, data):

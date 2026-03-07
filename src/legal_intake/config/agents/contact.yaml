@@ -92,6 +92,12 @@ questioning_strategy:
   acknowledgment_first: true
   use_context: true
 
+interview_config:
+  gather_strategy: "sequential"
+  review_strategy: "confirm"
+  max_turns_per_field: 3
+  allow_skip: false
+
 confirmation_prompt: "Please review the information above. Would you like to revise anything?"
 revision_prompt: "What would you like to revise?"
 
