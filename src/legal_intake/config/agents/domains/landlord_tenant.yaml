@@ -86,4 +86,10 @@ fields:
     question: Do you have photos documenting the unit condition?
     required: false
 
+  - name: forwarding_address_provided
+    type: boolean
+    description: Forwarding address provided to landlord
+    question: Did you provide a forwarding address to your landlord?
+    required: false
+
 pre_extract: true

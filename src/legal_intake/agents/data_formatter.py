@@ -49,29 +49,40 @@ def _format_domain_data(data: dict, domain: str) -> str:
     return _default_domain_format(data, domain)
 
 
-def _apply_template(template: str, data: dict) -> str:
+def _apply_template(template: str, data: dict, domain: str | None = None) -> str:
     """Apply a template string with data from dictionary.
 
     Replaces {field_name} placeholders with values from data.
-    Handles booleans as Yes/No and None as 'Not specified'.
+    Only displays fields that have values (not None).
+    Removes lines with unresolved placeholders.
     """
+    import re
+
     result = template
-    for key, value in data.items():
+
+    # Find all placeholders in template
+    placeholders = set(re.findall(r"\{(\w+)\}", template))
+
+    # For each placeholder, check if we have a value
+    for key in placeholders:
         placeholder = f"{{{key}}}"
-        if placeholder in result:
+        value = data.get(key)
+
+        if value is not None:
+            # Replace with actual value
             if isinstance(value, bool):
                 display_value = "Yes" if value else "No"
-            elif value is None:
-                display_value = "Not specified"
             else:
                 display_value = str(value)
             result = result.replace(placeholder, display_value)
+        else:
+            # Remove the entire line containing this placeholder
+            # (it's a line like "Field Name: {field}")
+            result = re.sub(rf"^.*{re.escape(key)}.*$", "", result, flags=re.MULTILINE)
 
-    remaining = [p.strip("{}") for p in result.split("{") if "}" in p]
-    for key in remaining:
-        result = result.replace(f"{{{key}}}", "Not specified")
-
-    return result.strip()
+    # Clean up empty lines
+    lines = [line for line in result.split("\n") if line.strip()]
+    return "\n".join(lines)
 
 
 def _default_phase_format(data: dict, phase: str) -> str:
@@ -89,18 +100,20 @@ def _default_phase_format(data: dict, phase: str) -> str:
 
 
 def _default_domain_format(data: dict, domain: str) -> str:
-    """Default formatting for domain phase when no template is configured."""
+    """Default formatting for domain phase when no template is configured.
+
+    Only shows fields that have values (not None).
+    """
     config = get_domain_config(domain)
     if config:
         lines = []
         for field in config.fields:
             value = data.get(field.name)
-            if isinstance(value, bool):
-                display_value = "Yes" if value else "No"
-            elif value is None:
-                display_value = "Not specified"
-            else:
-                display_value = str(value)
-            lines.append(f"{field.description}: {display_value}")
-        return "\n".join(lines)
+            if value is not None:
+                if isinstance(value, bool):
+                    display_value = "Yes" if value else "No"
+                else:
+                    display_value = str(value)
+                lines.append(f"{field.description}: {display_value}")
+        return "\n".join(lines) if lines else "No details collected yet."
     return json.dumps(data, indent=2)
