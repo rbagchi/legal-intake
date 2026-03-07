@@ -29,6 +29,14 @@ class ConversationSession(Base):
     confidence_score: Mapped[float] = mapped_column(Float, default=0.0)
     reviewed_phases: Mapped[list[str]] = mapped_column(JSON, default=list)
     awaiting_review_confirmation: Mapped[bool] = mapped_column(Integer, default=0)
+
+    # Workflow fields for specialists
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    priority: Mapped[str] = mapped_column(String(20), default="normal")
+    specialist_notes: Mapped[str | None] = mapped_column(Text, default=None)
+    assigned_to: Mapped[str | None] = mapped_column(String(100), default=None)
+    reviewed_at: Mapped[datetime | None] = mapped_column(default=None)
+
     created_at: Mapped[datetime] = mapped_column(default=_utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=_utc_now, onupdate=_utc_now)
 

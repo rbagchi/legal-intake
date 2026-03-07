@@ -1,9 +1,27 @@
-"""Admin Interface for Legal Intake - Streamlit app for viewing intakes."""
+"""Admin Interface for Legal Intake - Streamlit app for viewing and managing intakes."""
 
 import requests
 import streamlit as st
 
 API_BASE = "http://127.0.0.1:8000/api/v1"
+
+VALID_STATUSES = ["pending", "in_review", "approved", "rejected", "escalated"]
+VALID_PRIORITIES = ["low", "normal", "high", "urgent"]
+
+STATUS_COLORS = {
+    "pending": "gray",
+    "in_review": "blue",
+    "approved": "green",
+    "rejected": "red",
+    "escalated": "orange",
+}
+
+PRIORITY_COLORS = {
+    "low": "gray",
+    "normal": "blue",
+    "high": "orange",
+    "urgent": "red",
+}
 
 
 def get_sessions():
@@ -37,6 +55,31 @@ def get_session_messages(session_id: str):
     except Exception as e:
         st.error(f"Failed to fetch messages: {e}")
     return []
+
+
+def update_session(
+    session_id: str, status=None, priority=None, specialist_notes=None, assigned_to=None
+):
+    """Update session workflow fields."""
+    try:
+        payload = {}
+        if status is not None:
+            payload["status"] = status
+        if priority is not None:
+            payload["priority"] = priority
+        if specialist_notes is not None:
+            payload["specialist_notes"] = specialist_notes
+        if assigned_to is not None:
+            payload["assigned_to"] = assigned_to
+
+        resp = requests.patch(f"{API_BASE}/session/{session_id}", json=payload, timeout=10)
+        if resp.status_code == 200:
+            return resp.json()
+        else:
+            st.error(f"Failed to update: {resp.text}")
+    except Exception as e:
+        st.error(f"Failed to update session: {e}")
+    return None
 
 
 def format_data(data: dict, data_type: str) -> str:
@@ -84,43 +127,92 @@ def main():
     sessions_data = get_sessions()
     sessions = sessions_data.get("sessions", [])
 
-    if not sessions:
-        st.info("No sessions found. Make sure the API is running.")
-        return
+    # DASHBOARD SECTION
+    st.subheader("📊 Dashboard")
 
-    # Sidebar - session list
+    if sessions:
+        # Calculate stats
+        total = len(sessions)
+        status_counts = {}
+        priority_counts = {}
+        for s in sessions:
+            status = s.get("status", "pending")
+            priority = s.get("priority", "normal")
+            status_counts[status] = status_counts.get(status, 0) + 1
+            priority_counts[priority] = priority_counts.get(priority, 0) + 1
+
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric("Total Sessions", total)
+        with col2:
+            pending = status_counts.get("pending", 0)
+            st.metric("Pending Review", pending)
+        with col3:
+            urgent = priority_counts.get("urgent", 0) + priority_counts.get("high", 0)
+            st.metric("High Priority", urgent)
+        with col4:
+            in_review = status_counts.get("in_review", 0)
+            st.metric("In Review", in_review)
+
+        # Status breakdown
+        st.markdown("**Status Breakdown:**")
+        status_cols = st.columns(len(VALID_STATUSES))
+        for i, status in enumerate(VALID_STATUSES):
+            count = status_counts.get(status, 0)
+            with status_cols[i]:
+                color = STATUS_COLORS.get(status, "gray")
+                st.markdown(f":{color}[**{status.replace('_', ' ').title()}**: {count}]")
+
+    st.markdown("---")
+
+    # SIDEBAR - Session list with filters
     with st.sidebar:
         st.header("Sessions")
 
-        # Search
-        search = st.text_input("🔍 Search", placeholder="Search by name/email...")
+        # Filter by status
+        status_filter = st.selectbox("Filter by status", ["All"] + VALID_STATUSES)
+
+        # Filter by priority
+        priority_filter = st.selectbox("Filter by priority", ["All"] + VALID_PRIORITIES)
 
         # Filter by phase
         phases = list(set(s.get("phase", "unknown") for s in sessions))
         phase_filter = st.selectbox("Filter by phase", ["All"] + sorted(phases))
 
+        # Search
+        search = st.text_input("🔍 Search", placeholder="Search by session ID...")
+
+        st.markdown("---")
+
         # Filter sessions
         filtered_sessions = sessions
-        if search:
-            search_lower = search.lower()
+        if status_filter != "All":
+            filtered_sessions = [s for s in filtered_sessions if s.get("status") == status_filter]
+        if priority_filter != "All":
             filtered_sessions = [
-                s
-                for s in filtered_sessions
-                if search_lower in s.get("session_id", "").lower()
-                or search_lower in str(s.get("phase", "")).lower()
+                s for s in filtered_sessions if s.get("priority") == priority_filter
             ]
         if phase_filter != "All":
             filtered_sessions = [s for s in filtered_sessions if s.get("phase") == phase_filter]
+        if search:
+            search_lower = search.lower()
+            filtered_sessions = [
+                s for s in filtered_sessions if search_lower in s.get("session_id", "").lower()
+            ]
 
         st.markdown(f"**{len(filtered_sessions)} sessions**")
 
         # Session selection
         session_options = [s["session_id"][:8] for s in filtered_sessions]
+        if not session_options:
+            st.info("No sessions match filters")
+            return
+
         selected_short = st.radio("Select session", session_options)
 
     # Find full session ID
     selected_session = None
-    for s in sessions:
+    for s in filtered_sessions:
         if s["session_id"][:8] == selected_short:
             selected_session = s
             break
@@ -130,7 +222,10 @@ def main():
 
     session_id = selected_session["session_id"]
 
-    # Main area - session details
+    # Fetch full session data
+    session_data = get_session_data(session_id)
+
+    # Main area - session details with status management
     col1, col2 = st.columns([1, 2])
 
     with col1:
@@ -156,10 +251,60 @@ def main():
         confidence = selected_session.get("confidence_score", 0)
         st.metric("Confidence", f"{confidence:.0%}")
 
-    with col2:
-        # Fetch full session data
-        session_data = get_session_data(session_id)
+        # STATUS MANAGEMENT
+        st.markdown("---")
+        st.subheader("⚙️ Workflow")
 
+        current_status = session_data.get("status", "pending")
+        current_priority = session_data.get("priority", "normal")
+
+        new_status = st.selectbox(
+            "Status",
+            VALID_STATUSES,
+            index=VALID_STATUSES.index(current_status) if current_status in VALID_STATUSES else 0,
+            key="status_select",
+        )
+
+        new_priority = st.selectbox(
+            "Priority",
+            VALID_PRIORITIES,
+            index=VALID_PRIORITIES.index(current_priority)
+            if current_priority in VALID_PRIORITIES
+            else 1,
+            key="priority_select",
+        )
+
+        assigned_to = st.text_input(
+            "Assigned To",
+            value=session_data.get("assigned_to") or "",
+            placeholder="Enter specialist name...",
+        )
+
+        specialist_notes = st.text_area(
+            "Specialist Notes",
+            value=session_data.get("specialist_notes") or "",
+            placeholder="Add notes about this case...",
+            height=100,
+        )
+
+        if st.button("💾 Save Changes", type="primary"):
+            result = update_session(
+                session_id,
+                status=new_status,
+                priority=new_priority,
+                specialist_notes=specialist_notes if specialist_notes else None,
+                assigned_to=assigned_to if assigned_to else None,
+            )
+            if result:
+                st.success("Saved!")
+                st.rerun()
+
+        # Show reviewed_at if set
+        reviewed_at = session_data.get("reviewed_at")
+        if reviewed_at:
+            st.caption(f"Reviewed: {reviewed_at[:19].replace('T', ' ')}")
+
+    with col2:
         # Intake data tabs
         tab1, tab2, tab3 = st.tabs(["📞 Contact", "📝 Issue", "💼 Domain"])
 

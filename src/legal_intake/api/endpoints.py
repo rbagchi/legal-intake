@@ -64,6 +64,27 @@ class SessionStatusResponse(BaseModel):
     issue_data: dict[str, Any]
     domain_data: dict[str, Any]
     reviewed_phases: list[str]
+    status: str = "pending"
+    priority: str = "normal"
+    specialist_notes: str | None = None
+    assigned_to: str | None = None
+    reviewed_at: str | None = None
+
+
+class UpdateSessionRequest(BaseModel):
+    status: str | None = None
+    priority: str | None = None
+    specialist_notes: str | None = None
+    assigned_to: str | None = None
+
+
+class UpdateSessionResponse(BaseModel):
+    session_id: str
+    status: str
+    priority: str
+    specialist_notes: str | None
+    assigned_to: str | None
+    reviewed_at: str | None
 
 
 def get_repository_dep(request: Request) -> Generator[ConversationRepository]:
@@ -191,9 +212,29 @@ async def get_session(
         raise HTTPException(status_code=404, detail="Session not found")
 
     from legal_intake.state.conversation import calculate_completion_percent
+    from legal_intake.db.models import ConversationSession
+    from sqlalchemy import select
 
     completion = calculate_completion_percent(state)
     phase = state.get("phase", AgentPhase.CONTACT)
+
+    session_model = (
+        repo.session.query(ConversationSession)
+        .filter(ConversationSession.session_id == session_id)
+        .first()
+    )
+
+    workflow_fields = {}
+    if session_model:
+        workflow_fields = {
+            "status": session_model.status or "pending",
+            "priority": session_model.priority or "normal",
+            "specialist_notes": session_model.specialist_notes,
+            "assigned_to": session_model.assigned_to,
+            "reviewed_at": session_model.reviewed_at.isoformat()
+            if session_model.reviewed_at
+            else None,
+        }
 
     return SessionStatusResponse(
         session_id=session_id,
@@ -205,6 +246,7 @@ async def get_session(
         issue_data=state.get("issue_data", {}),
         domain_data=state.get("domain_data", {}),
         reviewed_phases=state.get("reviewed_phases", []),
+        **workflow_fields,
     )
 
 
@@ -229,3 +271,38 @@ async def get_session_messages(
     if messages is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return messages
+
+
+@router.patch("/session/{session_id}", response_model=UpdateSessionResponse)
+async def update_session(
+    session_id: str,
+    request: UpdateSessionRequest,
+    repo: ConversationRepository = Depends(get_repository_dep),
+) -> UpdateSessionResponse:
+    valid_statuses = ["pending", "in_review", "approved", "rejected", "escalated"]
+    valid_priorities = ["low", "normal", "high", "urgent"]
+
+    if request.status and request.status not in valid_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid status. Must be one of: {valid_statuses}",
+        )
+
+    if request.priority and request.priority not in valid_priorities:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid priority. Must be one of: {valid_priorities}",
+        )
+
+    result = repo.update_session_workflow(
+        session_id=session_id,
+        status=request.status,
+        priority=request.priority,
+        specialist_notes=request.specialist_notes,
+        assigned_to=request.assigned_to,
+    )
+
+    if not result:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    return UpdateSessionResponse(**result)

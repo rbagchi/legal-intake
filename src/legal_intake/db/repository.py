@@ -285,11 +285,68 @@ class ConversationRepository:
                 "turn_count": s.turn_count,
                 "quality_score": s.quality_score,
                 "confidence_score": s.confidence_score,
+                "status": s.status,
+                "priority": s.priority,
                 "created_at": s.created_at.isoformat() if s.created_at else None,
                 "updated_at": s.updated_at.isoformat() if s.updated_at else None,
             }
             for s in sessions
         ]
+
+    def update_session_workflow(
+        self,
+        session_id: str,
+        status: str | None = None,
+        priority: str | None = None,
+        specialist_notes: str | None = None,
+        assigned_to: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Update workflow fields for a session.
+
+        Args:
+            session_id: Session to update
+            status: New status (pending, in_review, approved, rejected, escalated)
+            priority: New priority (low, normal, high, urgent)
+            specialist_notes: Notes from specialist
+            assigned_to: Specialist assigned to this session
+
+        Returns:
+            Updated session dict or None if not found
+        """
+        session = (
+            self.session.query(ConversationSession)
+            .filter(ConversationSession.session_id == session_id)
+            .first()
+        )
+
+        if not session:
+            return None
+
+        if status is not None:
+            session.status = status
+            if status in ("approved", "rejected", "in_review"):
+                session.reviewed_at = datetime.now(UTC)
+
+        if priority is not None:
+            session.priority = priority
+
+        if specialist_notes is not None:
+            session.specialist_notes = specialist_notes
+
+        if assigned_to is not None:
+            session.assigned_to = assigned_to
+
+        session.updated_at = datetime.now(UTC)
+        self.session.commit()
+
+        return {
+            "session_id": session.session_id,
+            "status": session.status,
+            "priority": session.priority,
+            "specialist_notes": session.specialist_notes,
+            "assigned_to": session.assigned_to,
+            "reviewed_at": session.reviewed_at.isoformat() if session.reviewed_at else None,
+        }
 
 
 def get_repository(db_url: str = "sqlite:///:memory:") -> ConversationRepository:
