@@ -74,6 +74,7 @@ fields:
       - email
       - phone
       - sms
+    extraction_hint: "If user responds with just 'email', 'phone', or 'sms', treat it as selecting that contact method. They are selecting from the available choices."
 
 questioning_strategy:
   style: "blended"

@@ -34,12 +34,14 @@ class ConversationRepository:
         Returns:
             Saved ConversationSession model
         """
+        session_id = state["session_id"]
+
         phase = state.get("phase", AgentPhase.CONTACT)
         phase_str = phase.value if isinstance(phase, AgentPhase) else phase
 
         existing = (
             self.session.query(ConversationSession)
-            .filter(ConversationSession.session_id == state["session_id"])
+            .filter(ConversationSession.session_id == session_id)
             .first()
         )
 
@@ -57,7 +59,7 @@ class ConversationRepository:
             session_model = existing
         else:
             session_model = ConversationSession(
-                session_id=state["session_id"],
+                session_id=session_id,
                 phase=phase_str,
                 turn_count=state.get("turn_count", 0),
                 quality_score=state.get("quality_score", 75),
@@ -112,6 +114,7 @@ class ConversationRepository:
         Returns:
             ConversationState or None if not found
         """
+        # Ensure we're doing exact match only
         session_model = (
             self.session.query(ConversationSession)
             .filter(ConversationSession.session_id == session_id)
@@ -129,6 +132,12 @@ class ConversationRepository:
         state["reviewed_phases"] = session_model.reviewed_phases or []
         state["awaiting_review_confirmation"] = bool(session_model.awaiting_review_confirmation)
 
+        # Load conversation history (messages) from database
+        messages = self.get_messages(session_id)
+        if messages:
+            state["messages"] = messages
+
+        # Ensure we're doing exact match only for intake data
         intake_data = (
             self.session.query(IntakeData).filter(IntakeData.session_id == session_id).all()
         )

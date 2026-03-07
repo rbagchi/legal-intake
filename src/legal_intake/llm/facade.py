@@ -260,6 +260,8 @@ class LLMFacade(BaseLLM):
             f"[AGENT #{call_id}] extract_fields: provider={self.config.provider}, "
             f"model={self.config.model}, full={full_model}, phase={phase}"
         )
+        logger.info(f"[AGENT #{call_id}] Input text: {text[:200]}...")
+        logger.info(f"[AGENT #{call_id}] Fields to extract: {fields}")
 
         if phase == "contact":
             config = get_phase_config("contact")
@@ -285,6 +287,15 @@ class LLMFacade(BaseLLM):
         else:
             schema = ContactExtraction
             system_msg = "Extract domain-specific information about the user's legal situation."
+
+        hints = self._get_extraction_hints(phase, domain)
+        if hints:
+            hints_msg = "\n\nEXTRACTION HINTS:\n" + "\n".join(
+                f"- {k}: {v}" for k, v in hints.items()
+            )
+            system_msg = system_msg + hints_msg
+
+        logger.info(f"[AGENT #{call_id}] System message: {system_msg[:200]}...")
 
         try:
             client = self._get_client()
@@ -450,6 +461,34 @@ Examples:
                 all_fields.extend([f.name for f in domain_config.fields])
             return all_fields
         return []
+
+    def _get_extraction_hints(self, phase: str, domain: str | None = None) -> dict[str, str]:
+        """Get extraction hints for the given phase and domain."""
+        from legal_intake.config import get_domain_config, get_phase_config
+
+        hints: dict[str, str] = {}
+
+        if phase == "contact":
+            config = get_phase_config("contact")
+            if config:
+                for f in config.fields:
+                    if f.extraction_hint:
+                        hints[f.name] = f.extraction_hint
+        elif phase == "classification":
+            config = get_phase_config("classification")
+            if config:
+                for f in config.fields:
+                    if f.extraction_hint:
+                        hints[f.name] = f.extraction_hint
+        elif phase == "domain":
+            domain_key = domain or get_default_domain()
+            config = get_domain_config(domain_key)
+            if config:
+                for f in config.fields:
+                    if f.extraction_hint:
+                        hints[f.name] = f.extraction_hint
+
+        return hints
 
     @property
     def call_count(self) -> int:

@@ -92,8 +92,8 @@ class TestLlamaUserInit:
         user = LlamaUser()
         assert user.personality == PersonalityType.INFORMED
         assert user.profile == DEFAULT_PROFILE
-        assert user.provider == "groq"
-        assert user.model == "meta-llama/llama-4-scout-17b-16e-instruct"
+        assert user.provider == "nvidia"
+        assert user.model == "meta/llama-4-scout-17b-16e-instruct"
         assert user.turn_count == 0
         assert user.conversation_history == []
 

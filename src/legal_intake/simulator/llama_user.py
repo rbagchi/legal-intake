@@ -8,7 +8,7 @@ import logging
 from enum import StrEnum
 from typing import Any
 
-from litellm import Router
+from litellm.router import Router
 
 from legal_intake.core.config import settings
 
@@ -107,7 +107,7 @@ class UserProfileData:
 DEFAULT_PROFILE = UserProfileData()
 
 DEFAULT_USER_MODELS = {
-    "nvidia": "moonshotai/kimi-k2-instruct",
+    "nvidia": "meta/llama-4-scout-17b-16e-instruct",
     "groq": "meta-llama/llama-4-scout-17b-16e-instruct",
 }
 
@@ -120,7 +120,7 @@ class LlamaUser:
         personality: PersonalityType = PersonalityType.INFORMED,
         profile: UserProfileData | None = None,
         model: str | None = None,
-        provider: str = "groq",
+        provider: str = "nvidia",
         api_key: str | None = None,
     ) -> None:
         self.personality = personality

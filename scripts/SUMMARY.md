@@ -2,65 +2,56 @@
 
 This directory contains Python scripts for testing, debugging, and maintaining the legal intake agent.
 
-## Active Scripts (All Recently Updated)
+## E2E Test Script
 
-### Testing & Evaluation
+### test_e2e_full.py
 
-| Script | Lines | Purpose | Provider | Model | Args |
-|--------|-------|---------|----------|-------|------|
-| `test_adversarial_comprehensive.py` | 541 | Comprehensive adversarial testing with metrics, scoring, and reports | ✅ `--provider` (groq/nvidia) | ✅ `--model` | `--personalities`, `--max-turns` |
-| `test_adversarial.py` | 169 | Quick adversarial test for rate limiting | ❌ Hardcoded `"groq"` | ❌ Hardcoded `"moonshotai/kimi-k2-instruct-0905"` | `--max-turns` |
-| `test_domain_only.py` | 142 | Test domain phase with pre-filled contact/classification data | ❌ Hardcoded `"groq"` | ❌ Hardcoded `"moonshotai/kimi-k2-instruct-0905"` | None |
+Full end-to-end test that validates the complete conversation flow via both API and UI.
 
-### Debugging & Diagnostics
+**Features:**
+- Runs conversation through API (11 turns)
+- Records UI interaction with Playwright
+- Extracts conversation transcript from UI
+- Converts video to MP4
 
-| Script | Lines | Purpose | Provider | Model | Args |
-|--------|-------|---------|----------|-------|------|
-| `diagnose_domain_extraction.py` | 237 | Debug domain extraction (specifically has_written_lease, has_photos) | ❌ Hardcoded `"groq"` | ❌ Hardcoded `"moonshotai/kimi-k2-instruct-0905"` | None |
-| `diagnose_extraction.py` | 172 | Diagnostic for LLM extraction issues in classification/domain phases | ✅ `--provider` (groq/nvidia/openai) | ✅ `--model` | `--prompt`, `--schema` |
-| `trace_classification.py` | 106 | Trace classification phase through full agent flow | ❌ Hardcoded `"groq"` | ❌ Hardcoded `"moonshotai/kimi-k2-instruct-0905"` | None |
-
-### Utility & Maintenance
-
-| Script | Lines | Purpose | Dependencies |
-|--------|-------|---------|--------------|
-| `run_notebook.py` | 101 | Run Jupyter notebooks with timestamped output | ✅ `--notebook`, `--output-dir` |
-| `hygiene.py` | 84 | Run code quality checks (pytest, ruff, black, ty, radon) | None |
-
-## Provider/Model Configuration
-
-### Environment Variables
-- `LLM_PROVIDER` (default: `"nvidia"` in `.env`)
-- `GROQ_API_KEY` (required for Groq provider)
-- `NVIDIA_API_KEY` (required for NVIDIA provider)
-
-### Current Status
-- **Only 2 scripts** (`test_adversarial_comprehensive.py`, `diagnose_extraction.py`) accept provider/model arguments
-- **5 scripts** hardcode Groq provider and need updates
-- **All scripts** currently use `"moonshotai/kimi-k2-instruct-0905"` model
-
-## Usage Examples
-
-### Test with NVIDIA (default from `.env`)
+**Usage:**
 ```bash
-python scripts/test_adversarial_comprehensive.py --provider nvidia --model moonshotai/kimi-k2-instruct
+# Start API server
+uvicorn legal_intake.api.app:get_app --host 127.0.0.1 --port 8000 &
+
+# Start Streamlit UI
+streamlit run ui/app.py --server.port 8501 &
+
+# Run E2E test
+python test_e2e_full.py
 ```
 
-### Test with Groq
-```bash
-python scripts/test_adversarial_comprehensive.py --provider groq --model moonshotai/kimi-k2-instruct-0905
-```
+**Output Files (in `/Volumes/video/tmp/playwright/`):**
+- `{timestamp}_api_transcript.json` - API conversation transcript
+- `{timestamp}_ui_transcript.json` - UI conversation transcript  
+- `{timestamp}.mp4` - Video recording of UI
 
-### Debug domain extraction
-```bash
-python scripts/diagnose_domain_extraction.py
-# Needs update: currently hardcoded to Groq
-```
+**Test Flow:**
+1. Contact phase: name, email, phone, single-word "email" response
+2. Classification phase: describe issue
+3. Domain phase: state
+4. Review phase: confirm
+5. Complete
 
-### Run code quality checks
-```bash
-python scripts/hygiene.py
-```
+## Testing & Evaluation
+
+| Script | Lines | Purpose |
+|--------|-------|---------|
+| `test_adversarial_comprehensive.py` | 541 | Comprehensive adversarial testing with metrics |
+| `test_adversarial.py` | 169 | Quick adversarial test for rate limiting |
+
+## Debugging & Diagnostics
+
+| Script | Purpose |
+|--------|---------|
+| `diagnose_domain_extraction.py` | Debug domain extraction issues |
+| `diagnose_extraction.py` | Diagnostic for LLM extraction issues |
+| `trace_classification.py` | Trace classification phase |
 
 ## Common Imports
 ```python
@@ -70,14 +61,3 @@ from legal_intake.pipeline.graph import IntakePipeline
 from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
 from legal_intake.state.conversation import AgentPhase, calculate_completion_percent, create_initial_state
 ```
-
-## Update Priority
-1. **High**: Add provider/model arguments to scripts that hardcode Groq
-2. **Medium**: Standardize argument parsing across all scripts  
-3. **Low**: Extract common patterns to utility functions
-
-## Notes
-- All scripts are actively maintained (last modified Feb 27 - Mar 3, 2026)
-- No scripts appear deprecated or obsolete
-- The adversarial testing suite (`test_adversarial_*.py`) is the most comprehensive
-- Debug scripts (`diagnose_*.py`, `trace_*.py`) are essential for troubleshooting extraction issues

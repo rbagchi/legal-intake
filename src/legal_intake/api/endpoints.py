@@ -1,6 +1,7 @@
 """API endpoints for Legal Intake Agent."""
 
 import uuid
+from collections.abc import Generator
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,11 +17,29 @@ from legal_intake.state.conversation import (
     create_initial_state,
 )
 
+
+class HealthResponse(BaseModel):
+    status: str
+    version: str
+
+
+class DiagnosticsResponse(BaseModel):
+    """Diagnostic information about the API service."""
+
+    llm_provider: str
+    llm_model: str
+    database_url: str
+    rate_limit_per_minute: int
+    is_dumb_llm: bool
+
+
 router = APIRouter()
 
 
 class StartSessionRequest(BaseModel):
-    initial_message: str | None = None
+    initial_message: str | None = Field(
+        None, description="Optional first message to start the conversation"
+    )
 
 
 class StartSessionResponse(BaseModel):
@@ -53,17 +72,16 @@ class SessionStatusResponse(BaseModel):
     reviewed_phases: list[str]
 
 
-class HealthResponse(BaseModel):
-    status: str
-    version: str
-
-
-def get_repository_dep(request: Request) -> ConversationRepository:
+def get_repository_dep(request: Request) -> Generator[ConversationRepository]:
     engine = request.app.state.db_engine
     from sqlalchemy.orm import Session as SqlSession
 
     session = SqlSession(engine)
-    return ConversationRepository(session)
+    try:
+        repo = ConversationRepository(session)
+        yield repo
+    finally:
+        session.close()
 
 
 def get_llm():
@@ -73,6 +91,24 @@ def get_llm():
     from legal_intake.llm import get_facade
 
     return get_facade()
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health() -> HealthResponse:
+    """Health check endpoint."""
+    return HealthResponse(status="healthy", version="0.1.0")
+
+
+@router.get("/diagnostics", response_model=DiagnosticsResponse)
+async def diagnostics() -> DiagnosticsResponse:
+    """Diagnostic endpoint exposing service configuration."""
+    return DiagnosticsResponse(
+        llm_provider=settings.llm_provider,
+        llm_model=settings.llm_model,
+        database_url=settings.database_url,
+        rate_limit_per_minute=settings.rate_limit_per_minute,
+        is_dumb_llm=(settings.llm_provider == "dumb"),
+    )
 
 
 @router.post("/session/start", response_model=StartSessionResponse)
@@ -130,17 +166,21 @@ async def send_message(
 
     repo.save_state(state)
 
-    from legal_intake.state.conversation import calculate_completion_percent
+    from legal_intake.state.conversation import (
+        calculate_completion_percent,
+        get_missing_fields_for_phase,
+    )
 
     completion = calculate_completion_percent(state)
     phase = state.get("phase", AgentPhase.CONTACT)
+    missing = get_missing_fields_for_phase(state)
 
     return SendMessageResponse(
         session_id=session_id,
         phase=phase.value if isinstance(phase, AgentPhase) else phase,
         agent_message=agent_response.content,
         completion_percent=completion,
-        missing_fields=[],
+        missing_fields=missing,
     )
 
 
@@ -184,17 +224,11 @@ async def delete_session(
 
 
 @router.get("/session/{session_id}/messages")
-async def get_messages(
+async def get_session_messages(
     session_id: str,
     repo: ConversationRepository = Depends(get_repository_dep),
-) -> list[dict[str, Any]]:
-    """Get conversation message history for a session."""
+):
     messages = repo.get_messages(session_id)
-    if not messages:
+    if messages is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return messages
-
-
-@router.get("/health", response_model=HealthResponse)
-async def health_check() -> HealthResponse:
-    return HealthResponse(status="healthy", version="0.1.0")
