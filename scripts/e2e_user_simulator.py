@@ -181,10 +181,20 @@ async def run_ui_with_simulator(
 
         try:
             print("🌐 Loading UI...")
+            # Clear storage to ensure fresh session
+            await context.clear_cookies()
             await page.goto(UI_URL, timeout=30000)
             await page.wait_for_load_state("networkidle")
-            print("✅ UI Loaded")
-            await page.wait_for_timeout(3000)
+
+            # Clear localStorage/sessionStorage to clear Streamlit state
+            await page.evaluate("() => { localStorage.clear(); sessionStorage.clear(); }")
+
+            # Force reload after clearing storage
+            await page.reload()
+            await page.wait_for_load_state("networkidle")
+
+            print("✅ UI Loaded (fresh)")
+            await page.wait_for_timeout(2000)
 
             transcript.append({"turn": 0, "role": "agent", "content": agent_message})
             print("   Turn 0: started via API")
