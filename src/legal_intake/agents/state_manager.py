@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 from legal_intake.config import get_domain_config, get_interview_prompts
+from legal_intake.config.loader import ConfigError
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -15,17 +16,30 @@ CLASSIFICATION_FIELDS = {"issue_summary", "legal_domain"}
 
 
 def get_data_key(phase: AgentPhase) -> str:
-    """Get data key for phase from config or fallback to defaults."""
+    """Get data key for phase from config.
+
+    Raises:
+        ConfigError: If data_keys not configured for core phases (contact/classification/domain)
+    """
     prompts = get_interview_prompts()
     phase_key = phase.value if isinstance(phase, AgentPhase) else phase
-    if prompts.data_keys and phase_key in prompts.data_keys:
+
+    # Core phases must be in config
+    core_phases = {"contact", "classification", "domain"}
+    if phase_key in core_phases:
+        if not prompts.data_keys or phase_key not in prompts.data_keys:
+            raise ConfigError(
+                f"data_keys not configured in interview_prompts.yaml for phase '{phase_key}'. "
+                f"Add 'data_keys' mapping with keys: contact, classification, domain"
+            )
         return prompts.data_keys[phase_key]
+
+    # Non-core phases use sensible defaults (no config needed)
     fallback = {
-        AgentPhase.CONTACT: "contact_data",
-        AgentPhase.CLASSIFICATION: "issue_data",
-        AgentPhase.DOMAIN: "domain_data",
+        AgentPhase.REVIEW: "review_data",
+        AgentPhase.COMPLETE: "complete_data",
     }
-    return fallback.get(phase, "contact_data")
+    return fallback.get(phase, "unknown_data")
 
 
 def get_data_key_for_field(

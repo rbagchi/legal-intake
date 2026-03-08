@@ -15,6 +15,12 @@ from legal_intake.config.models import (
 logger = logging.getLogger(__name__)
 
 
+class ConfigError(Exception):
+    """Raised when required configuration is missing or invalid."""
+
+    pass
+
+
 class EmpathyFrameworkConfig(BaseModel):
     """Configuration for empathy responses."""
 
@@ -55,6 +61,9 @@ class InterviewPromptsConfig(BaseModel):
     )
     phase_intros: dict[str, str] = Field(
         default_factory=dict, description="Phase introduction templates"
+    )
+    phase_weights: dict[str, float] = Field(
+        default_factory=dict, description="Phase weights for completion calculation"
     )
     empathy_framework: EmpathyFrameworkConfig | None = Field(
         default=None, description="Empathy response patterns"
@@ -133,7 +142,10 @@ def get_phase_weights() -> dict[str, float]:
     weights = getattr(prompts, "phase_weights", None)
     if weights:
         return weights
-    return {"contact": 25, "classification": 25, "domain": 40, "review": 10}
+    raise ConfigError(
+        "phase_weights not configured in interview_prompts.yaml. "
+        "Add 'phase_weights' key with contact/classification/domain/review weights."
+    )
 
 
 def get_all_domain_names() -> list[str]:
