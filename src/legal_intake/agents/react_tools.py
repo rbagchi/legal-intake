@@ -23,16 +23,12 @@ def get_react_tools(state: ConversationState):
     Returns a list of tool functions that the LLM can call.
     This allows the agent to decide what to do rather than hardcoded flow.
     """
-    phase = state.get("phase", AgentPhase.CONTACT)
-    phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
-    domain = state.get("issue_data", {}).get("legal_domain")
-
     return [
-        get_missing_fields_tool,
-        extract_fields_tool,
-        check_complete_tool,
-        transition_phase_tool,
-        summarize_tool,
+        get_missing_fields_tool_impl,
+        extract_fields_tool_impl,
+        check_complete_tool_impl,
+        transition_phase_tool_impl,
+        summarize_tool_impl,
     ]
 
 
@@ -112,12 +108,11 @@ def _extract_value_for_field(message: str, field_name: str, field_info: dict) ->
     """Extract a value for a specific field from the message."""
     message_lower = message.lower()
 
-    if "email" in field_name:
-        if "@" in message:
-            for word in message.split():
-                if "@" in word:
-                    return word
-            return None
+    if "email" in field_name and "@" in message:
+        for word in message.split():
+            if "@" in word:
+                return word
+        return None
 
     if "phone" in field_name or "number" in field_name:
         import re
@@ -134,9 +129,8 @@ def _extract_value_for_field(message: str, field_name: str, field_info: dict) ->
                 return name.title()
         words = message.split()
         for i, w in enumerate(words):
-            if w.lower() in ["is", "named", "call"]:
-                if i + 1 < len(words):
-                    return words[i + 1].strip().rstrip(".,!").title()
+            if w.lower() in ["is", "named", "call"] and i + 1 < len(words):
+                return words[i + 1].strip().rstrip(".,!").title()
 
     if "amount" in field_name or "deposit" in field_name:
         import re

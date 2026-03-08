@@ -286,12 +286,16 @@ class LLMFacade(BaseLLM):
 
         if phase == "contact":
             config = get_phase_config("contact")
+            if not config:
+                raise ValueError("Failed to get contact config")
             from legal_intake.config.loader import get_cached_schema
 
             schema = get_cached_schema(config)
             system_msg = config.system_prompt
         elif phase == "classification":
             config = get_phase_config("classification")
+            if not config:
+                raise ValueError("Failed to get classification config")
             from legal_intake.config.loader import get_cached_schema
 
             schema = get_cached_schema(config)

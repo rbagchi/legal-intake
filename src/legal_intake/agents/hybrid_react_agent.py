@@ -439,7 +439,7 @@ You decide what to do based on the conversation context."""
     ) -> tuple[ConversationState, AgentResponse]:
         """Generate review/confirmation for current phase."""
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
-        domain = state.get("issue_data", {}).get("legal_domain")
+        domain = state.get("issue_data", {}).get("legal_domain") or ""
 
         # Check for emotional content to add empathy
         messages = state.get("messages", [])
@@ -476,14 +476,17 @@ You decide what to do based on the conversation context."""
         else:
             summary = format_data_summary(data, phase_str)
 
-        config = get_phase_config(phase_str) if phase_str != "domain" else get_domain_config(domain)
+        if phase_str == "domain" and domain:
+            config = get_domain_config(domain)
+        else:
+            config = get_phase_config(phase_str)
         confirm_prompt = (
             config.confirmation_prompt
             if config and config.confirmation_prompt
             else "Is this correct?"
         )
 
-        if confirm_prompt and "{domain}" in confirm_prompt:
+        if confirm_prompt and "{domain}" in confirm_prompt and domain:
             domain_info = get_domain_info(domain)
             domain_display = (
                 domain_info.display_name if domain_info else domain.replace("_", " ").title()
@@ -661,6 +664,11 @@ You decide what to do based on the conversation context."""
 
     async def should_transition(self, state: ConversationState) -> bool:
         """Check if should transition to next phase."""
-        from legal_intake.agents.state_manager import can_transition_to_next_phase
+        missing = get_missing_fields_for_phase(state)
+        if missing:
+            return False
 
-        return can_transition_to_next_phase(state)
+        phase = state.get("phase", AgentPhase.CONTACT)
+        reviewed = state.get("reviewed_phases", [])
+        phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
+        return phase_str in reviewed

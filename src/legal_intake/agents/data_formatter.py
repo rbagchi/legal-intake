@@ -68,11 +68,7 @@ def _apply_template(template: str, data: dict, domain: str | None = None) -> str
         value = data.get(key)
 
         if value is not None:
-            # Replace with actual value
-            if isinstance(value, bool):
-                display_value = "Yes" if value else "No"
-            else:
-                display_value = str(value)
+            display_value = ("Yes" if value else "No") if isinstance(value, bool) else str(value)
             result = result.replace(placeholder, display_value)
         else:
             # Remove the entire line containing this placeholder
@@ -94,7 +90,9 @@ def _default_phase_format(data: dict, phase: str) -> str:
             f"Preferred Contact: {data.get('preferred_contact', 'N/A')}"
         )
     elif phase == "classification":
-        return f"Issue Summary: {data.get('issue_summary', 'N/A')}\nLegal Domain: {data.get('legal_domain', 'N/A')}"
+        summary = data.get("issue_summary", "N/A")
+        domain = data.get("legal_domain", "N/A")
+        return f"Issue Summary: {summary}\nLegal Domain: {domain}"
     return json.dumps(data, indent=2)
 
 

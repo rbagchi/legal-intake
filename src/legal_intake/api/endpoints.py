@@ -211,7 +211,6 @@ async def get_session(
     if not state:
         raise HTTPException(status_code=404, detail="Session not found")
 
-
     from legal_intake.db.models import ConversationSession
     from legal_intake.state.conversation import calculate_completion_percent
 
@@ -229,11 +228,11 @@ async def get_session(
         workflow_fields = {
             "status": session_model.status or "pending",
             "priority": session_model.priority or "normal",
-            "specialist_notes": session_model.specialist_notes,
-            "assigned_to": session_model.assigned_to,
+            "specialist_notes": session_model.specialist_notes or "",
+            "assigned_to": session_model.assigned_to or "",
             "reviewed_at": session_model.reviewed_at.isoformat()
             if session_model.reviewed_at
-            else None,
+            else "",
         }
 
     return SessionStatusResponse(

@@ -308,7 +308,7 @@ IMPORTANT RULES:
 
         return None
 
-    def _get_deterministic_response(self, question_type: str) -> str:
+    def _get_deterministic_response(self, question_type: str) -> str | None:
         """Get deterministic response based on question type."""
         if question_type == "name":
             return self.profile.name

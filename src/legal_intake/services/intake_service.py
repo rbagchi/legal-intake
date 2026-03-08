@@ -5,13 +5,16 @@ Decouples API from pipeline, agent, and LLM details.
 """
 
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from legal_intake.config import get_phase_config
 from legal_intake.db.repository import ConversationRepository
 from legal_intake.llm.base import BaseLLM
 from legal_intake.pipeline.graph import IntakePipeline
 from legal_intake.state.conversation import AgentPhase, ConversationState, create_initial_state
+
+if TYPE_CHECKING:
+    pass
 
 
 class IntakeService:
@@ -43,8 +46,8 @@ class IntakeService:
         state = create_initial_state(session_id)
 
         config = get_phase_config("contact")
-        pipeline = IntakePipeline(self._llm, config)
-        state, response = pipeline.process_message(state, "")
+        pipeline = IntakePipeline(self._llm, config)  # type: ignore[arg-type]
+        state, response = pipeline.process_message(state, "")  # type: ignore[misc]
 
         self._repository.save_state(state)
 
@@ -71,8 +74,8 @@ class IntakeService:
         phase = state.get("phase", AgentPhase.CONTACT)
         config = get_phase_config(phase.value if isinstance(phase, AgentPhase) else str(phase))
 
-        pipeline = IntakePipeline(self._llm, config)
-        state, agent_response = pipeline.process_message(state, user_message)
+        pipeline = IntakePipeline(self._llm, config)  # type: ignore[arg-type]
+        state, agent_response = pipeline.process_message(state, user_message)  # type: ignore[misc]
 
         self._repository.save_state(state)
 
@@ -105,7 +108,6 @@ class IntakeService:
         state = self._repository.load_state(session_id)
         if not state:
             raise ValueError(f"Session not found: {session_id}")
-
 
         from legal_intake.db.models import ConversationSession
         from legal_intake.state.conversation import calculate_completion_percent
