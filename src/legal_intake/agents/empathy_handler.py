@@ -50,8 +50,11 @@ class EmpathyHandler:
             ack = getattr(framework, "acknowledgment_patterns", None)
             val = getattr(framework, "validation_patterns", None)
             reas = getattr(framework, "reassurance_patterns", None)
+            max_ack = getattr(framework, "max_acknowledgments_per_conversation", None)
             self._acknowledgment_patterns = ack or self.DEFAULT_ACKNOWLEDGMENT_PATTERNS
             self._validation_patterns = val or self.DEFAULT_VALIDATION_PATTERNS
+            if max_ack is not None:
+                self._max_acknowledgments_per_conversation = max_ack
             self._reassurance_patterns = reas or self.DEFAULT_REASSURANCE_PATTERNS
         else:
             self._acknowledgment_patterns = self.DEFAULT_ACKNOWLEDGMENT_PATTERNS

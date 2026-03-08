@@ -12,7 +12,14 @@ data_keys:
   classification: "issue_data"
   domain: "domain_data"
 
+phase_weights:
+  contact: 25
+  classification: 25
+  domain: 40
+  review: 10
+
 empathy_framework:
+  max_acknowledgments_per_conversation: 2
   acknowledgment_patterns:
     - "I understand this must be a difficult time for you."
     - "Thank you for reaching out. I'm here to help you through this."

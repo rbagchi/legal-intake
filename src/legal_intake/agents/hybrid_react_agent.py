@@ -35,7 +35,7 @@ from legal_intake.config import (
     get_interview_prompts,
     get_phase_config,
 )
-from legal_intake.llm.base import BaseLLM
+from legal_intake.llm.base import BaseLLM, LLMError
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -195,8 +195,13 @@ class HybridReActAgent(BaseAgent):
                             extracted["domain_confirmed"] = False
 
                     state = self._update_state_with_extracted(state, extracted)
+        except LLMError as e:
+            logging.warning(f"LLM error in extraction, falling back to simple extraction: {e}")
+            extracted = self._extract_fields_from_message(user_message, state)
+            if extracted:
+                state = self._update_state_with_extracted(state, extracted)
         except Exception:
-            # Fall back to simple extraction
+            # Fall back to simple extraction for other errors
             extracted = self._extract_fields_from_message(user_message, state)
             if extracted:
                 state = self._update_state_with_extracted(state, extracted)

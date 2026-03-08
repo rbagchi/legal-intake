@@ -12,6 +12,15 @@ from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
 
 
+class LLMError(Exception):
+    """Exception raised when LLM call fails."""
+
+    def __init__(self, message: str, provider: str = "unknown"):
+        self.message = message
+        self.provider = provider
+        super().__init__(self.message)
+
+
 class LLMResponse(BaseModel):
     """Response from LLM generation."""
 

@@ -13,6 +13,7 @@ from .loader import (
     get_domain_descriptions_text,
     get_domain_info,
     get_phase_config,
+    get_phase_weights,
 )
 
 
@@ -36,4 +37,5 @@ __all__ = [
     "get_phase_config",
     "get_interview_prompts",
     "get_default_domain",
+    "get_phase_weights",
 ]

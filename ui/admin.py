@@ -24,15 +24,17 @@ PRIORITY_COLORS = {
 }
 
 
-def get_sessions():
-    """Fetch all sessions from API."""
+def get_sessions(limit=50, offset=0):
+    """Fetch sessions from API with pagination."""
     try:
-        resp = requests.get(f"{API_BASE}/sessions", timeout=10)
+        resp = requests.get(
+            f"{API_BASE}/sessions", params={"limit": limit, "offset": offset}, timeout=10
+        )
         if resp.status_code == 200:
             return resp.json()
     except Exception as e:
         st.error(f"Failed to fetch sessions: {e}")
-    return {}
+    return {"sessions": [], "total": 0}
 
 
 def get_session_data(session_id: str):
@@ -123,16 +125,21 @@ def main():
     st.title("📋 Legal Intake Admin")
     st.markdown("---")
 
-    # Get all sessions
-    sessions_data = get_sessions()
+    # Session state for pagination
+    if "page_offset" not in st.session_state:
+        st.session_state.page_offset = 0
+    PAGE_SIZE = 50
+
+    # Get sessions with pagination
+    sessions_data = get_sessions(limit=PAGE_SIZE, offset=st.session_state.page_offset)
     sessions = sessions_data.get("sessions", [])
+    total = sessions_data.get("total", 0)
 
     # DASHBOARD SECTION
     st.subheader("📊 Dashboard")
 
     if sessions:
-        # Calculate stats
-        total = len(sessions)
+        # Calculate stats from current page
         status_counts = {}
         priority_counts = {}
         for s in sessions:
@@ -141,7 +148,7 @@ def main():
             status_counts[status] = status_counts.get(status, 0) + 1
             priority_counts[priority] = priority_counts.get(priority, 0) + 1
 
-        col1, col2, col3, col4 = st.columns(4)
+        col1, col2, col3, col4, col5 = st.columns(5)
         with col1:
             st.metric("Total Sessions", total)
         with col2:
@@ -153,6 +160,12 @@ def main():
         with col4:
             in_review = status_counts.get("in_review", 0)
             st.metric("In Review", in_review)
+        with col5:
+            current_count = len(sessions)
+            st.metric(
+                "Showing",
+                f"{st.session_state.page_offset + 1}-{st.session_state.page_offset + current_count}",
+            )
 
         # Status breakdown
         st.markdown("**Status Breakdown:**")
@@ -345,6 +358,20 @@ def main():
                     st.markdown(content)
     else:
         st.info("No messages yet")
+
+    # Pagination controls
+    st.markdown("---")
+    col_prev, col_next = st.columns(2)
+    with col_prev:
+        if st.session_state.page_offset > 0:
+            if st.button("⬅️ Previous"):
+                st.session_state.page_offset = max(0, st.session_state.page_offset - PAGE_SIZE)
+                st.rerun()
+    with col_next:
+        if st.session_state.page_offset + PAGE_SIZE < total:
+            if st.button("Next ➡️"):
+                st.session_state.page_offset += PAGE_SIZE
+                st.rerun()
 
 
 if __name__ == "__main__":

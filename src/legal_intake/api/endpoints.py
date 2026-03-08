@@ -128,11 +128,15 @@ async def diagnostics() -> DiagnosticsResponse:
 
 @router.get("/sessions")
 async def get_sessions(
+    limit: int = 50,
+    offset: int = 0,
     repo: ConversationRepository = Depends(get_repository_dep),
 ) -> dict:
-    """Get all sessions for admin UI."""
-    sessions = repo.get_all_sessions()
-    return {"sessions": sessions}
+    """Get all sessions for admin UI with pagination."""
+    all_sessions = repo.get_all_sessions()
+    total = len(all_sessions)
+    paginated = all_sessions[offset : offset + limit]
+    return {"sessions": paginated, "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/session/start", response_model=StartSessionResponse)

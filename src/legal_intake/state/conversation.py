@@ -9,17 +9,10 @@ from typing import Annotated, Any
 from langgraph.graph import add_messages
 from typing_extensions import TypedDict
 
-from legal_intake.config import get_domain_config
+from legal_intake.config import get_domain_config, get_phase_weights
 
 CONTACT_REQUIRED = ["full_name", "email", "phone", "preferred_contact"]
 CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain"]
-
-PHASE_WEIGHTS = {
-    "contact": 25,
-    "classification": 25,
-    "domain": 40,
-    "review": 10,
-}
 
 
 class AgentPhase(StrEnum):
@@ -128,10 +121,11 @@ def calculate_completion_percent(state: ConversationState) -> float:
     ]
     current_idx = phase_order.index(phase) if phase in phase_order else 0
 
-    base = sum(PHASE_WEIGHTS.get(p.value, 0) for i, p in enumerate(phase_order) if i < current_idx)
+    phase_weights = get_phase_weights()
+    base = sum(phase_weights.get(p.value, 0) for i, p in enumerate(phase_order) if i < current_idx)
 
     missing = get_missing_fields_for_phase(state)
-    phase_weight = PHASE_WEIGHTS.get(phase.value, 25)
+    phase_weight = phase_weights.get(phase.value, 25)
 
     if phase == AgentPhase.CONTACT:
         total = len(missing) + len(state.get("contact_data", {}))

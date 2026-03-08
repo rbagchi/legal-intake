@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import Any
 
-from legal_intake.config import get_domain_config
+from legal_intake.config import get_domain_config, get_interview_prompts
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
@@ -12,6 +12,20 @@ from legal_intake.state.conversation import (
 
 CONTACT_FIELDS = {"full_name", "email", "phone", "preferred_contact"}
 CLASSIFICATION_FIELDS = {"issue_summary", "legal_domain"}
+
+
+def get_data_key(phase: AgentPhase) -> str:
+    """Get data key for phase from config or fallback to defaults."""
+    prompts = get_interview_prompts()
+    phase_key = phase.value if isinstance(phase, AgentPhase) else phase
+    if prompts.data_keys and phase_key in prompts.data_keys:
+        return prompts.data_keys[phase_key]
+    fallback = {
+        AgentPhase.CONTACT: "contact_data",
+        AgentPhase.CLASSIFICATION: "issue_data",
+        AgentPhase.DOMAIN: "domain_data",
+    }
+    return fallback.get(phase, "contact_data")
 
 
 def get_data_key_for_field(

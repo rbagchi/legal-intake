@@ -16,6 +16,7 @@ from legal_intake.agents.domain_extender import DomainExtender
 from legal_intake.agents.empathy_handler import EmpathyHandler
 from legal_intake.agents.state_manager import (
     StateManager,
+    get_data_key,
     transition_phase,
 )
 from legal_intake.agents.tools import (
@@ -60,15 +61,6 @@ def get_phase_name(phase: AgentPhase) -> str:
     if prompts.phase_names and phase_key in prompts.phase_names:
         return prompts.phase_names[phase_key]
     return PHASE_NAMES.get(phase, phase_key)
-
-
-def get_data_key(phase: AgentPhase) -> str:
-    """Get data key for phase from config or fallback to defaults."""
-    prompts = get_interview_prompts()
-    phase_key = phase.value if isinstance(phase, AgentPhase) else phase
-    if prompts.data_keys and phase_key in prompts.data_keys:
-        return prompts.data_keys[phase_key]
-    return DATA_KEYS.get(phase, "")
 
 
 class ReActInterviewAgent(BaseAgent):

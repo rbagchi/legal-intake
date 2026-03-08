@@ -127,6 +127,15 @@ def get_interview_prompts() -> InterviewPromptsConfig:
     return _interview_prompts
 
 
+def get_phase_weights() -> dict[str, float]:
+    """Get phase weights for completion calculation."""
+    prompts = get_interview_prompts()
+    weights = getattr(prompts, "phase_weights", None)
+    if weights:
+        return weights
+    return {"contact": 25, "classification": 25, "domain": 40, "review": 10}
+
+
 def get_all_domain_names() -> list[str]:
     """Get list of all available domain names."""
     domains_dir = _get_config_dir() / "domains"

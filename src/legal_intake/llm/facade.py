@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from legal_intake.config import get_all_domain_descriptions, get_domain_config, get_phase_config
 from legal_intake.core.config import settings
-from legal_intake.llm.base import BaseLLM, LLMConfig, LLMResponse
+from legal_intake.llm.base import BaseLLM, LLMConfig, LLMError, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
 
@@ -211,7 +211,7 @@ class LLMFacade(BaseLLM):
             )
         except Exception as e:
             logger.error(f"[LiteLLM #{call_id}] generate error: {e}")
-            return LLMResponse(content=f"Error: {e}", finish_reason="error")
+            raise LLMError(f"LLM generation failed: {e}", provider="litellm") from e
 
     def _extract_context(self, state: ConversationState) -> str:
         parts: list[str] = []
@@ -355,7 +355,7 @@ class LLMFacade(BaseLLM):
 
         except Exception as e:
             logger.error(f"[LiteLLM #{call_id}] extract_fields error: {e}")
-            return {}
+            raise LLMError(f"Field extraction failed: {e}", provider="litellm") from e
 
     def _postprocess_enum_fields(
         self,
@@ -493,10 +493,7 @@ Examples:
 
         except Exception as e:
             logger.error(f"[LiteLLM #{call_id}] classify_review error: {e}")
-            return ReviewConfirmationClassification(
-                is_affirmative=False,
-                needs_clarification=True,
-            )
+            raise LLMError(f"Review classification failed: {e}", provider="litellm") from e
 
     def _get_valid_fields_for_phase(self, phase: str, domain: str | None = None) -> list[str]:
         if phase == "contact":
