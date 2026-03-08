@@ -133,3 +133,8 @@ phase_intros:
     I understand this is a {domain_display} matter.
     
     I need to gather some specific details about your case so we can help you effectively.
+
+  review: |
+    Let me show you a summary of all the information we've collected.
+
+completion_message: "Thank you for completing the intake. We'll be in touch soon."

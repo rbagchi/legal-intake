@@ -137,8 +137,13 @@ class HybridReActAgent(BaseAgent):
 
         # If already complete, just acknowledge
         if phase == AgentPhase.COMPLETE:
+            prompts = get_interview_prompts()
+            completion_msg = (
+                getattr(prompts, "completion_message", None)
+                or "Thank you for completing the intake. We'll be in touch soon."
+            )
             return state, AgentResponse(
-                content="Thank you for completing the intake. We'll be in touch soon.",
+                content=completion_msg,
                 action_taken=AgentAction.TRANSITION_PHASE,
                 is_complete=True,
             )
@@ -408,8 +413,13 @@ class HybridReActAgent(BaseAgent):
         new_phase = state.get("phase", AgentPhase.CONTACT)
 
         if new_phase == AgentPhase.COMPLETE:
+            prompts = get_interview_prompts()
+            completion_msg = (
+                getattr(prompts, "completion_message", None)
+                or "Thank you for completing the intake. We'll be in touch soon."
+            )
             return state, AgentResponse(
-                content="Thank you for completing the intake. We'll be in touch soon.",
+                content=completion_msg,
                 action_taken=AgentAction.TRANSITION_PHASE,
                 is_complete=True,
             )
