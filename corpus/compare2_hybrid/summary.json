@@ -1,0 +1,101 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_informed_20260307_184511",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 50,
+      "empathy": 50,
+      "helpfulness": 50,
+      "relevance": 50,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_confused_20260307_184543",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 70,
+      "relevance": 85,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_suspicious_20260307_184559",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 90,
+      "empathy": 85,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_informed_20260307_184606",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 75,
+      "relevance": 70,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "confused",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_confused_20260307_184659",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 92,
+      "empathy": 95,
+      "helpfulness": 88,
+      "relevance": 93,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_suspicious_20260307_184708",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 75,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 81.16666666666667,
+      "empathy": 80.83333333333333,
+      "helpfulness": 73.0,
+      "relevance": 78.0,
+      "completion": 100.0
+    }
+  }
+]

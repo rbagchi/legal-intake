@@ -1,0 +1,26 @@
+[
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 12,
+    "session_id": "corpus_landlord_tenant_informed_20260307_190844",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 75,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 85.0,
+      "empathy": 75.0,
+      "helpfulness": 90.0,
+      "relevance": 95.0,
+      "completion": 100.0
+    }
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_personal_injury_informed_20260307_185040",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 92,
+      "empathy": 85,
+      "helpfulness": 78,
+      "relevance": 88,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_informed_20260307_185052",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 90,
+      "empathy": 85,
+      "helpfulness": 85,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 91.0,
+      "empathy": 85.0,
+      "helpfulness": 81.5,
+      "relevance": 91.5,
+      "completion": 100.0
+    }
+  }
+]

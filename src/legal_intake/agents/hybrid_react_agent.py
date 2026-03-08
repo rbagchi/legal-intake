@@ -12,6 +12,7 @@ The LLM can choose to:
 - Summarize progress
 """
 
+from contextlib import suppress
 from typing import Any
 
 from legal_intake.agents.base import (
@@ -39,6 +40,7 @@ from legal_intake.state.conversation import (
     ConversationState,
     get_missing_fields_for_phase,
 )
+from legal_intake.tools.schema_tools import get_field_requirements
 
 
 class HybridReActAgent(BaseAgent):
@@ -48,9 +50,9 @@ class HybridReActAgent(BaseAgent):
     the overall 3-phase structure for consistency.
     """
 
-    SYSTEM_PROMPT = """You are a compassionate legal intake assistant helping people with their legal issues.
+    SYSTEM_PROMPT = """You are a compassionate legal intake assistant.
 
-Your job is to collect information through conversation. You have access to tools that help you:
+Your job is to collect info through conversation. You have access to tools that help you:
 - Extract information from what the user tells you
 - Ask questions when you need more information  
 - Check if you've collected everything needed
@@ -103,7 +105,6 @@ You decide what to do based on the conversation context."""
             self._acknowledgment_count = 0
 
         phase = state.get("phase", AgentPhase.CONTACT)
-        phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
 
         reviewed_list = state.get("reviewed_phases", [])
         self._reviewed_phases = {
@@ -144,7 +145,7 @@ You decide what to do based on the conversation context."""
 
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
 
-        # Check if this is a review/confirmation response (only if we're actually waiting for confirmation)
+        # Check if this is a review response (only if waiting for confirmation)
         awaiting_confirmation = state.get("awaiting_review_confirmation", False)
         is_confirmation = awaiting_confirmation and self._is_confirmation(user_message)
         if is_confirmation:
@@ -257,17 +258,16 @@ You decide what to do based on the conversation context."""
             # Try to extract corrected name
             words = message.split()
             for i, w in enumerate(words):
-                if w.lower() in ["is", "not", "actually"]:
-                    if i + 1 < len(words):
-                        # Get the next significant word
-                        name_parts = []
-                        for j in range(i + 1, min(i + 4, len(words))):
-                            wj = words[j].strip(".,!")
-                            if wj and wj.lower() not in ["not", "but", "it's"]:
-                                name_parts.append(wj)
-                        if name_parts:
-                            corrections["full_name"] = " ".join(name_parts).title()
-                            break
+                if w.lower() in ["is", "not", "actually"] and i + 1 < len(words):
+                    # Get the next significant word
+                    name_parts = []
+                    for j in range(i + 1, min(i + 4, len(words))):
+                        wj = words[j].strip(".,!")
+                        if wj and wj.lower() not in ["not", "but", "it's"]:
+                            name_parts.append(wj)
+                    if name_parts:
+                        corrections["full_name"] = " ".join(name_parts).title()
+                        break
 
         return corrections
 
@@ -490,7 +490,10 @@ You decide what to do based on the conversation context."""
             )
             confirm_prompt = confirm_prompt.format(domain=domain_display)
 
-        response_text = f"{prefix}Let me review your {phase_str.replace('_', ' ')}:\n\n{summary}\n\n{confirm_prompt}"
+        phase_display = phase_str.replace("_", " ")
+        response_text = (
+            f"{prefix}Let me review your {phase_display}:\n\n{summary}\n\n{confirm_prompt}"
+        )
 
         messages = state.get("messages", [])
         messages.append({"role": "agent", "content": response_text})
@@ -540,10 +543,7 @@ You decide what to do based on the conversation context."""
             )
 
         # Blend with empathy
-        if acknowledgment:
-            response_text = f"{acknowledgment} {question}"
-        else:
-            response_text = question
+        response_text = f"{acknowledgment} {question}" if acknowledgment else question
 
         messages = state.get("messages", [])
         messages.append({"role": "agent", "content": response_text})
@@ -583,7 +583,7 @@ You decide what to do based on the conversation context."""
 
         if not intro_template:
             defaults = {
-                "contact": "Hello! I'm here to help you with your legal intake. Let me start by getting your contact information.",
+                "contact": "Hello! I'm here to help with your legal intake.",
                 "classification": "Thank you. Now I'd like to understand your legal situation.",
                 "domain": "Let me ask some specific questions about your case.",
                 "review": "Let me show you a summary of all the information we've collected.",
@@ -618,10 +618,8 @@ You decide what to do based on the conversation context."""
                     format_kwargs["domain_empathy"] = domain_empathy
 
         if format_kwargs and "{" in intro_template:
-            try:
+            with suppress(KeyError):
                 intro_template = intro_template.format(**format_kwargs)
-            except KeyError:
-                pass
 
         if phase_str == "review":
             contact_data = state.get("contact_data", {})
@@ -646,7 +644,10 @@ You decide what to do based on the conversation context."""
                 )
 
             full_summary = "\n\n".join(summary_parts)
-            intro_template = f"Here's a summary of all the information I've collected:\n\n{full_summary}\n\nIs everything correct, or would you like to make any changes?"
+            intro_template = (
+                f"Here's a summary of all the information I've collected:\n\n"
+                f"{full_summary}\n\nIs everything correct, or would you like to make any changes?"
+            )
             state["awaiting_review_confirmation"] = True
 
         messages = state.get("messages", [])
@@ -663,7 +664,3 @@ You decide what to do based on the conversation context."""
         from legal_intake.agents.state_manager import can_transition_to_next_phase
 
         return can_transition_to_next_phase(state)
-
-
-# Import dependencies at module level
-from legal_intake.tools.schema_tools import get_field_requirements

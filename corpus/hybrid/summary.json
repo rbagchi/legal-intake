@@ -1,0 +1,71 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_informed_20260307_152519",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 100,
+      "empathy": 70,
+      "helpfulness": 90,
+      "relevance": 42,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "confused",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_confused_20260307_152523",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 100,
+      "empathy": 70,
+      "helpfulness": 90,
+      "relevance": 42,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_landlord_tenant_informed_20260307_152527",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 100,
+      "empathy": 80,
+      "helpfulness": 90,
+      "relevance": 54,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_confused_20260307_152531",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 100,
+      "empathy": 80,
+      "helpfulness": 90,
+      "relevance": 54,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 100.0,
+      "empathy": 75.0,
+      "helpfulness": 90.0,
+      "relevance": 48.0,
+      "completion": 100.0
+    }
+  }
+]

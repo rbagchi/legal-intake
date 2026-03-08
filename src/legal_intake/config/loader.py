@@ -30,7 +30,8 @@ _schema_cache: dict[str, type[BaseModel]] = {}
 
 def get_cached_schema(config: AgentConfig) -> type[BaseModel]:
     """Get or build a cached Pydantic schema for the config."""
-    cache_key = f"{config.agent_type}:{config.name or config.domain}:{hash(tuple(f.name for f in config.fields))}"
+    fields_hash = hash(tuple(f.name for f in config.fields))
+    cache_key = f"{config.agent_type}:{config.name or config.domain}:{fields_hash}"
 
     if cache_key not in _schema_cache:
         _schema_cache[cache_key] = config.build_schema()
@@ -241,7 +242,6 @@ async def classify_domain_from_text(issue_text: str, llm: Any) -> str | None:
     domain_list = []
     for domain_key, domain_info in domains.items():
         summary = domain_info.get("summary", "")
-        display = domain_info.get("display_name", domain_key.replace("_", " ").title())
         domain_list.append(f"- {domain_key}: {summary}")
 
     prompt = f"""Classify this legal issue into one of these domains:

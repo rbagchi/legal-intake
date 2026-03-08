@@ -1,0 +1,311 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_personal_injury_informed_20260307_190927",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "confused",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_personal_injury_confused_20260307_190938",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 88,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_suspicious_20260307_191002",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 60,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "rambling",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_rambling_20260307_191012",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 85,
+      "helpfulness": 70,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "hostile",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_hostile_20260307_191041",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_informed_20260307_191050",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 100,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_confused_20260307_191101",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 75,
+      "helpfulness": 70,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_suspicious_20260307_191151",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 70,
+      "empathy": 85,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "rambling",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_rambling_20260307_191206",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 92,
+      "empathy": 85,
+      "helpfulness": 78,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "hostile",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_landlord_tenant_hostile_20260307_191215",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 65,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "informed",
+    "success": true,
+    "turns": 12,
+    "session_id": "corpus_immigration_informed_20260307_191254",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 75,
+      "empathy": 70,
+      "helpfulness": 60,
+      "relevance": 65,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "confused",
+    "success": true,
+    "turns": 11,
+    "session_id": "corpus_immigration_confused_20260307_191309",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 70,
+      "empathy": 75,
+      "helpfulness": 60,
+      "relevance": 65,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_immigration_suspicious_20260307_191343",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 65,
+      "empathy": 30,
+      "helpfulness": 40,
+      "relevance": 70,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "rambling",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_immigration_rambling_20260307_191407",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 92,
+      "empathy": 78,
+      "helpfulness": 85,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "hostile",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_immigration_hostile_20260307_191417",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "informed",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_employment_informed_20260307_191446",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_employment_confused_20260307_191507",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 75,
+      "helpfulness": 70,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 13,
+    "session_id": "corpus_employment_suspicious_20260307_191516",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 65,
+      "empathy": 70,
+      "helpfulness": 60,
+      "relevance": 75,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "rambling",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_employment_rambling_20260307_191609",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "hostile",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_employment_hostile_20260307_191616",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 60,
+      "helpfulness": 85,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 82.7,
+      "empathy": 72.9,
+      "helpfulness": 73.8,
+      "relevance": 84.0,
+      "completion": 100.0
+    }
+  }
+]

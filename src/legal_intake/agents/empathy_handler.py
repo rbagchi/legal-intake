@@ -148,16 +148,10 @@ class EmpathyHandler:
 
     async def _detect_with_llm_async(self, llm: Any, message: str) -> dict[str, bool]:
         """Detect emotional state using LLM."""
-        prompt = f"""Analyze this user message from a legal intake conversation and identify any emotional indicators.
-
+        examples = "stress (worried), urgency (urgent), frustration (angry), confusion (confused)"
+        prompt = f"""Analyze this user message from a legal intake conversation.
 Message: "{message}"
-
-Identify if the user expresses any of these emotions (respond with only the emotions present, one per line, or "none" if no emotions detected):
-- stress (worried, stressed, anxious, scared, overwhelmed)
-- urgency (urgent, deadline, expiring soon, time-sensitive)
-- frustration (angry, frustrated, fed up, refused, ignored)
-- confusion (confused, don't understand, not sure what to do)
-- crisis (emergency, desperate, nowhere to turn)"""
+Identify emotions (respond with one per line, or "none"): {examples}"""
 
         try:
             response = await llm.generate(prompt)

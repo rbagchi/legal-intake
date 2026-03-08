@@ -1,0 +1,191 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_informed_20260307_161704",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "confused",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_confused_20260307_161711",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 90,
+      "empathy": 85,
+      "helpfulness": 80,
+      "relevance": 85,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 8,
+    "session_id": "corpus_personal_injury_suspicious_20260307_161719",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 90,
+      "helpfulness": 85,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_informed_20260307_161736",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_confused_20260307_161753",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 92,
+      "empathy": 88,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_suspicious_20260307_161802",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 90,
+      "empathy": 80,
+      "helpfulness": 85,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_immigration_informed_20260307_161851",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "confused",
+    "success": true,
+    "turns": 8,
+    "session_id": "corpus_immigration_confused_20260307_161857",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "immigration",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_immigration_suspicious_20260307_161903",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 65,
+      "helpfulness": 80,
+      "relevance": 85,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_employment_informed_20260307_161958",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_employment_confused_20260307_162005",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 60,
+      "helpfulness": 80,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "employment",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_employment_suspicious_20260307_162013",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 70,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 89.75,
+      "empathy": 77.75,
+      "helpfulness": 84.58333333333333,
+      "relevance": 90.83333333333333,
+      "completion": 100.0
+    }
+  }
+]

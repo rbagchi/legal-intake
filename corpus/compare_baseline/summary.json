@@ -1,0 +1,101 @@
+[
+  {
+    "domain": "personal_injury",
+    "personality": "informed",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_informed_20260307_183429",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_personal_injury_confused_20260307_183437",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 70,
+      "empathy": 80,
+      "helpfulness": 60,
+      "relevance": 85,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "personal_injury",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 9,
+    "session_id": "corpus_personal_injury_suspicious_20260307_183444",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 88,
+      "relevance": 92,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "informed",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_informed_20260307_183501",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 90,
+      "helpfulness": 88,
+      "relevance": 90,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "confused",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_confused_20260307_183540",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 85,
+      "empathy": 90,
+      "helpfulness": 75,
+      "relevance": 80,
+      "completion": 100
+    }
+  },
+  {
+    "domain": "landlord_tenant",
+    "personality": "suspicious",
+    "success": true,
+    "turns": 10,
+    "session_id": "corpus_landlord_tenant_suspicious_20260307_183557",
+    "final_phase": "complete",
+    "scores": {
+      "fluidity": 95,
+      "empathy": 85,
+      "helpfulness": 90,
+      "relevance": 95,
+      "completion": 100
+    }
+  },
+  {
+    "_aggregates": {
+      "fluidity": 87.5,
+      "empathy": 86.66666666666667,
+      "helpfulness": 81.83333333333333,
+      "relevance": 89.5,
+      "completion": 100.0
+    }
+  }
+]
