@@ -350,6 +350,7 @@ async def run_conversation(
     scores = await score_conversation(transcript, domain)
 
     full_data = {
+        "conversation_id": session_id,
         "domain": domain,
         "personality": personality_type.value,
         "profile": profile.to_context_string(),
