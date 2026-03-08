@@ -100,7 +100,10 @@ class LLMClient:
                 routing_strategy="simple-shuffle",
                 num_retries=3,
                 retry_after=10,
+                set_verbose=False,
             )
+            # Prevent callback accumulation that causes warnings
+            self._router.callbacks = []
         return self._router
 
     def get_instructor_client(self) -> instructor.Instructor:

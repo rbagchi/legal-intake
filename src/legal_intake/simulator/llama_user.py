@@ -190,7 +190,10 @@ class LlamaUser:
                 routing_strategy="simple-shuffle",
                 num_retries=3,
                 retry_after=10,
+                set_verbose=False,
             )
+            # Prevent callback accumulation
+            self._router.callbacks = []
         return self._router
 
     def _build_system_prompt(self) -> str:
