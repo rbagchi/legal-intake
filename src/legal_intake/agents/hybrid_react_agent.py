@@ -50,23 +50,23 @@ class HybridReActAgent(BaseAgent):
     the overall 3-phase structure for consistency.
     """
 
-    SYSTEM_PROMPT = """You are a compassionate legal intake assistant.
+    def get_system_prompt(self, state: ConversationState) -> str:
+        """Get the system prompt for current phase."""
+        phase = state.get("phase", AgentPhase.CONTACT)
+        phase_str = phase.value if isinstance(phase, AgentPhase) else phase
 
-Your job is to collect info through conversation. You have access to tools that help you:
-- Extract information from what the user tells you
-- Ask questions when you need more information  
-- Check if you've collected everything needed
-- Show a review when ready
-- Add empathetic responses when appropriate
+        if phase == AgentPhase.DOMAIN:
+            domain = state.get("issue_data", {}).get("legal_domain") or ""
+            if domain:
+                config = get_domain_config(domain)
+                if config:
+                    return config.system_prompt
 
-Guidelines:
-1. Extract any information the user provides, even if they answer multiple questions at once
-2. If the user provides information out of order, that's fine - just extract it
-3. If the user seems stressed or worried, acknowledge their feelings
-4. When you've collected all required info for a phase, show a review
-5. Keep your responses natural and conversational
+        config = get_phase_config(phase_str)
+        if config:
+            return config.system_prompt
 
-You decide what to do based on the conversation context."""
+        return "You are a compassionate legal intake assistant."
 
     def __init__(
         self,
