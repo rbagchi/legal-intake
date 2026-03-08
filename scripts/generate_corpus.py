@@ -316,10 +316,7 @@ async def run_conversation(
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
-        context = await browser.new_context(
-            record_video_dir=output_dir,
-            record_video_size={"width": 1280, "height": 720},
-        )
+        context = await browser.new_context()  # No video recording
         page = await context.new_page()
 
         try:
