@@ -65,6 +65,10 @@ class InterviewPromptsConfig(BaseModel):
     phase_weights: dict[str, float] = Field(
         default_factory=dict, description="Phase weights for completion calculation"
     )
+    quality_scoring: dict[str, int] = Field(
+        default_factory=lambda: {"initial_score": 50, "min_score": 0, "max_score": 100},
+        description="Quality scoring parameters",
+    )
     empathy_framework: EmpathyFrameworkConfig | None = Field(
         default=None, description="Empathy response patterns"
     )
@@ -134,6 +138,15 @@ def get_interview_prompts() -> InterviewPromptsConfig:
         data = _load_yaml("interview_prompts.yaml")
         _interview_prompts = InterviewPromptsConfig(**data)
     return _interview_prompts
+
+
+def get_initial_quality_score() -> int:
+    """Get initial quality score from config."""
+    prompts = get_interview_prompts()
+    quality = getattr(prompts, "quality_scoring", None)
+    if quality:
+        return quality.get("initial_score", 50)
+    return 50
 
 
 def get_phase_weights() -> dict[str, float]:

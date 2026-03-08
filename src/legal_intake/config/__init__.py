@@ -14,6 +14,7 @@ from .loader import (
     get_domain_info,
     get_phase_config,
     get_phase_weights,
+    get_initial_quality_score,
 )
 
 
@@ -38,4 +39,5 @@ __all__ = [
     "get_interview_prompts",
     "get_default_domain",
     "get_phase_weights",
+    "get_initial_quality_score",
 ]

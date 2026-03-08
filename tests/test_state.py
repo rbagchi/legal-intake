@@ -1,5 +1,6 @@
 """Tests for conversation state."""
 
+from legal_intake.config import get_initial_quality_score
 from legal_intake.state.conversation import (
     AgentPhase,
     calculate_completion_percent,
@@ -38,7 +39,7 @@ class TestConversationState:
         assert state["phase"] == AgentPhase.CONTACT
         assert state["turn_count"] == 0
         assert state["contact_data"] == {}
-        assert state["quality_score"] == 75
+        assert state["quality_score"] == get_initial_quality_score()
         assert len(state["messages"]) == 0
 
     def test_state_is_mutable(self):

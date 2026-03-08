@@ -7,7 +7,7 @@ Decouples API from pipeline, agent, and LLM details.
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from legal_intake.config import get_phase_config
+from legal_intake.config import get_phase_config, get_initial_quality_score
 from legal_intake.db.repository import ConversationRepository
 from legal_intake.llm.base import BaseLLM
 from legal_intake.pipeline.graph import IntakePipeline
@@ -137,7 +137,7 @@ class IntakeService:
             "session_id": session_id,
             "phase": phase.value if isinstance(phase, AgentPhase) else phase,
             "turn_count": state.get("turn_count", 0),
-            "quality_score": state.get("quality_score", 75),
+            "quality_score": state.get("quality_score", get_initial_quality_score()),
             "completion_percent": completion,
             "contact_data": state.get("contact_data", {}),
             "issue_data": state.get("issue_data", {}),

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from legal_intake.agents.base import AgentConfig
+from legal_intake.config import get_initial_quality_score
 from legal_intake.core.config import settings
 from legal_intake.db.repository import ConversationRepository
 from legal_intake.llm.dumb import DumbLLM
@@ -249,7 +250,7 @@ async def get_session(
         session_id=session_id,
         phase=phase.value if isinstance(phase, AgentPhase) else phase,
         turn_count=state.get("turn_count", 0),
-        quality_score=state.get("quality_score", 75),
+        quality_score=state.get("quality_score", get_initial_quality_score()),
         completion_percent=completion,
         contact_data=state.get("contact_data", {}),
         issue_data=state.get("issue_data", {}),

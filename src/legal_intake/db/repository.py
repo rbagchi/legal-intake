@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from legal_intake.config import get_initial_quality_score
 from legal_intake.db.models import (
     Base,
     ConversationMessage,
@@ -51,7 +52,7 @@ class ConversationRepository:
         if existing:
             existing.phase = phase_str
             existing.turn_count = state.get("turn_count", 0)
-            existing.quality_score = state.get("quality_score", 75)
+            existing.quality_score = state.get("quality_score", get_initial_quality_score())
             existing.confidence_score = state.get("confidence_score", 0.0)
             existing.reviewed_phases = reviewed_phases
             existing.awaiting_review_confirmation = awaiting_review
@@ -62,7 +63,7 @@ class ConversationRepository:
                 session_id=session_id,
                 phase=phase_str,
                 turn_count=state.get("turn_count", 0),
-                quality_score=state.get("quality_score", 75),
+                quality_score=state.get("quality_score", get_initial_quality_score()),
                 confidence_score=state.get("confidence_score", 0.0),
                 reviewed_phases=reviewed_phases,
                 awaiting_review_confirmation=awaiting_review,

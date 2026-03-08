@@ -18,6 +18,13 @@ phase_weights:
   domain: 40
   review: 10
 
+quality_scoring:
+  initial_score: 50
+  min_score: 0
+  max_score: 100
+  extraction_bonus: 5
+  review_penalty: 2
+
 empathy_framework:
   max_acknowledgments_per_conversation: 2
   acknowledgment_patterns:

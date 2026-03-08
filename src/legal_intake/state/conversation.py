@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from langgraph.graph import add_messages
 from typing_extensions import TypedDict
 
-from legal_intake.config import get_domain_config, get_phase_weights
+from legal_intake.config import get_domain_config, get_phase_weights, get_initial_quality_score
 
 CONTACT_REQUIRED = ["full_name", "email", "phone", "preferred_contact"]
 CLASSIFICATION_REQUIRED = ["issue_summary", "legal_domain"]
@@ -56,7 +56,7 @@ def create_initial_state(session_id: str) -> ConversationState:
         issue_data={},
         domain_data={},
         messages=[],
-        quality_score=75,
+        quality_score=get_initial_quality_score(),
         confidence_score=0.0,
         llm_calls_this_minute=0,
         llm_calls_this_session=0,
@@ -149,7 +149,7 @@ def state_summary(state: ConversationState) -> str:
             f"Phase: {state.get('phase', 'unknown')}",
             f"Turn: {state.get('turn_count', 0)}",
             f"Completion: {calculate_completion_percent(state):.0f}%",
-            f"Quality: {state.get('quality_score', 75)}/100",
+            f"Quality: {state.get('quality_score', get_initial_quality_score())}/100",
             f"Missing: {', '.join(missing) or 'none'}",
         ]
     )
