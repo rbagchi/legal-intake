@@ -4,8 +4,11 @@ Provides empathetic responses based on detected emotional state.
 Uses delegate pattern for better testability and composition.
 """
 
+import logging
 import random
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class EmpathyHandler:
@@ -167,7 +170,8 @@ Identify emotions (respond with one per line, or "none"): {examples}"""
                 if emotion in content_lower and "none" not in content_lower:
                     detected[emotion] = True
             return detected
-        except Exception:
+        except Exception as e:
+            logger.warning(f"Emotion detection failed: {e}")
             return {}
 
     def generate_acknowledgment(

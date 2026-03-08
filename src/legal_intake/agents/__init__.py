@@ -4,6 +4,7 @@ from legal_intake.agents.base import AgentAction, AgentConfig, AgentResponse, Ba
 from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.agents.state_manager import (
     StateManager,
+    get_data_key,
     get_data_key_for_phase,
     transition_phase,
     update_state_field,
@@ -22,6 +23,8 @@ __all__ = [
     "AgentAction",
     "ReActInterviewAgent",
     "StateManager",
+    "get_data_key",
+    "get_data_key",
     "get_missing_fields",
     "ask_question",
     "validate_field",

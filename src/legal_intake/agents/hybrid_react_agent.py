@@ -200,8 +200,8 @@ class HybridReActAgent(BaseAgent):
             extracted = self._extract_fields_from_message(user_message, state)
             if extracted:
                 state = self._update_state_with_extracted(state, extracted)
-        except Exception:
-            # Fall back to simple extraction for other errors
+        except Exception as e:
+            logging.warning(f"Extraction failed, falling back to simple extraction: {e}")
             extracted = self._extract_fields_from_message(user_message, state)
             if extracted:
                 state = self._update_state_with_extracted(state, extracted)
