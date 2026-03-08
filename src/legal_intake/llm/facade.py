@@ -277,6 +277,13 @@ class LLMFacade(BaseLLM):
             result_dict = self._postprocess_enum_fields(text, result_dict, phase, domain)
 
             logger.info(f"[LiteLLM #{call_id}] extract_fields success: {list(result_dict.keys())}")
+
+            # Detailed logging for contact phase to trace name extraction
+            if phase == "contact":
+                logger.info(
+                    f"[LiteLLM #{call_id}] EXTRACTED: name={result_dict.get('full_name')}, email={result_dict.get('email')}, phone={result_dict.get('phone')}"
+                )
+
             return result_dict
 
         except Exception as e:
