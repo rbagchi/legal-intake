@@ -414,17 +414,27 @@ async def main():
     print(f"Personalities: {len(personalities)}")
     print(f"Total runs: {len(domains) * len(personalities)}")
     print("=" * 60)
+
+    try:
+        from tqdm import tqdm
+    except ImportError:
+        print("Installing tqdm...")
+        import subprocess
+
+        subprocess.run([".venv/bin/pip", "install", "tqdm"], check=True)
+        from tqdm import tqdm
+
     results = []
     total = len(domains) * len(personalities)
     task_times: list[float] = []
-    start_time = datetime.datetime.now()
 
-    print()  # Blank line before progress
+    # Build list of (domain, personality) tuples
+    tasks = [(domain, personality) for domain in domains for personality in personalities]
 
-    for i, domain in enumerate(domains):
-        for j, personality in enumerate(personalities):
+    with tqdm(total=total, desc="Generating corpus", unit="conv", ncols=80) as pbar:
+        for domain, personality in tasks:
             task_start = datetime.datetime.now()
-            print(f"[{len(results) + 1}/{total}] {domain} / {personality}...", end=" ", flush=True)
+
             try:
                 transcript, profile_ctx, video_name, scores = await run_conversation(
                     output_dir=args.output_dir,
@@ -444,7 +454,6 @@ async def main():
                     }
                 )
             except Exception as e:
-                print(f"ERROR: {e}")
                 results.append(
                     {
                         "domain": domain,
@@ -456,16 +465,15 @@ async def main():
             task_time = (datetime.datetime.now() - task_start).total_seconds()
             task_times.append(task_time)
 
+            # Calculate and display ETA
             avg_time = sum(task_times) / len(task_times)
             remaining = total - len(results)
             eta = avg_time * remaining
 
-            eta_str = f"{int(eta)}s" if eta < 60 else f"{int(eta / 60)}m"
-            bar_width = 20
-            filled = int(bar_width * len(results) / total)
-            bar = "█" * filled + "░" * (bar_width - filled)
-
-            print(f"\r  {bar} {len(results)}/{total} | ETA: {eta_str} ", end="\r", flush=True)
+            pbar.update(1)
+            pbar.set_postfix(
+                {"domain": domain[:12], "eta": f"{int(eta)}s" if eta < 60 else f"{int(eta / 60)}m"}
+            )
 
     results_file = Path(args.output_dir) / "corpus_summary.json"
     with open(results_file, "w") as f:
