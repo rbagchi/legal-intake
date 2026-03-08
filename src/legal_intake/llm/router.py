@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING, Any
 import instructor
 from litellm.router import Router
 
-from legal_intake.llm.base import LLMConfig
 from legal_intake.core.config import settings
+from legal_intake.llm.base import LLMConfig
 
 if TYPE_CHECKING:
     from litellm.router import Router

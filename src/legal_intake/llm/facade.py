@@ -10,16 +10,12 @@ Uses LiteLLM Router for:
 # pyright: reportUnknownArgumentType=false
 # pyright: reportInvalidTypeArguments=false
 
-import json
 import logging
 from typing import Any
 
-import instructor
-from litellm.router import Router
 from pydantic import BaseModel, Field
 
 from legal_intake.config import get_all_domain_descriptions, get_domain_config, get_phase_config
-from legal_intake.core.config import settings
 from legal_intake.llm.base import BaseLLM, LLMConfig, LLMError, LLMResponse
 from legal_intake.llm.schemas import ReviewConfirmationClassification
 from legal_intake.state.conversation import ConversationState
@@ -188,16 +184,10 @@ class LLMFacade(BaseLLM):
         issue_summary: str,
         domain_descriptions: str,
     ) -> str:
-        prompt = (
-            f"Classify this legal issue into one of these domains:\n"
-            f"{domain_descriptions}\n\n"
-            f"Issue: {issue_summary}\n\n"
-            f"Respond with ONLY the domain name."
-        )
-        response = await self.generate(prompt)
-        domains = get_all_domain_descriptions()
-        default_domain = list(domains.keys())[0] if domains else "personal_injury"
-        return normalize_domain(response.content.strip()) or default_domain
+        from legal_intake.llm.domain_classifier import DomainClassifier
+
+        classifier = DomainClassifier(self)
+        return await classifier.classify(issue_summary, domain_descriptions)
 
     async def extract_fields(
         self,
@@ -337,133 +327,15 @@ class LLMFacade(BaseLLM):
         current_data: dict[str, Any] | None = None,
         domain: str | None = None,
     ) -> ReviewConfirmationClassification:
-        self._call_count += 1
-        call_id = self._call_count
-        logger.info(f"[LiteLLM #{call_id}] classify_review for phase={phase}, domain={domain}")
+        from legal_intake.llm.review_classifier import ReviewClassifier
 
-        valid_fields = self._get_valid_fields_for_phase(phase, domain)
-        data_context = json.dumps(current_data or {}, default=str)
-        valid_fields_str = ", ".join(valid_fields)
-
-        system_msg = f"""Analyze the user's response to a confirmation request.
-The assistant asked "Is this correct?" and showed this data: {data_context}
-
-Determine:
-1. Is the user confirming the information is correct?
-2. If not, are they providing corrections?
-Extract corrections using EXACTLY these field names: {valid_fields_str}
-3. Is the response ambiguous and needs clarification?
-
-RULES:
-- If the user says YES/CORRECT/RIGHT first and the "but" or "actually" is followed by 
-  a THANK YOU or polite acknowledgment (not a correction), treat as AFFIRMATIVE.
-- Examples of affirmative with polite "but": "That looks good, but thanks!" → is_affirmative=True
-- Examples of affirmative with "actually": "Actually yes, that's correct" → is_affirmative=True
-- Only treat as correction if there's an actual data correction after "but/except/actually".
-- "Actually no" or "No, actually" → is_affirmative=False
-- "Yes, that's right, except..." where "except" introduces a real correction → is_affirmative=False
-
-Examples:
-- "Yes, that's right, except my name is John not Jon" 
-  → is_affirmative=False, corrections={{"full_name": "John"}}
-- "Perfect! But the amount was $1,500 not $3,000" 
-  → is_affirmative=False, corrections={{"amount": "$1,500"}}
-- "That looks good, but thanks!" 
-  → is_affirmative=True
-- "Actually yes, that's correct"
-  → is_affirmative=True
-- "Looks good" (no qualifiers) 
-  → is_affirmative=True
-- "Yes, that's correct" (no corrections embedded)
-  → is_affirmative=True"""
-
-        try:
-            client = self._get_client()
-            result = await client.chat.completions.create(  # type: ignore[invalid-await]
-                model="default",
-                response_model=ReviewResponseModel,
-                messages=[
-                    {"role": "system", "content": system_msg},
-                    {"role": "user", "content": user_message},
-                ],
-                temperature=self.config.temperature,
-                max_retries=3,
-            )
-
-            logger.info(
-                f"[LiteLLM #{call_id}] classify_review success: affirmative={result.is_affirmative}"
-            )
-
-            # Post-process: if corrections detected, compare with current values
-            # If correction value equals current value, treat as affirmative
-            if result.corrections and current_data:
-                filtered_corrections = {}
-                for field, value in result.corrections.items():
-                    current_value = current_data.get(field)
-                    new_str = str(value).lower().strip()
-                    current_str = str(current_value).lower().strip() if current_value else ""
-
-                    # Normalize for phone-like fields (remove common formatting)
-                    if field in ["phone", "mobile", "tel"] or "phone" in field.lower():
-                        # Extract only digits
-                        new_digits = "".join(c for c in new_str if c.isdigit())
-                        current_digits = "".join(c for c in current_str if c.isdigit())
-                        if new_digits == current_digits or new_digits == current_digits[-10:]:
-                            logger.info(
-                                f"[LiteLLM #{call_id}] ignoring correction for {field}: same phone"
-                            )
-                            continue
-
-                    if new_str != current_str:
-                        filtered_corrections[field] = value
-
-                result.corrections = filtered_corrections if filtered_corrections else None
-                if result.corrections is None:
-                    result.is_affirmative = True
-
-            return ReviewConfirmationClassification(
-                is_affirmative=result.is_affirmative,
-                corrections=result.corrections,
-                needs_clarification=result.needs_clarification,
-            )
-
-        except Exception as e:
-            logger.error(f"[LiteLLM #{call_id}] classify_review error: {e}")
-            raise LLMError(f"Review classification failed: {e}", provider="litellm") from e
+        classifier = ReviewClassifier(self)
+        return await classifier.classify(user_message, phase, current_data, domain)
 
     def _get_valid_fields_for_phase(self, phase: str, domain: str | None = None) -> list[str]:
-        if phase == "contact":
-            config = get_phase_config("contact")
-            if config:
-                return [f.name for f in config.fields]
-            return ["full_name", "email", "phone", "preferred_contact"]
-        if phase == "classification":
-            config = get_phase_config("classification")
-            if config:
-                return [f.name for f in config.fields]
-            return ["issue_summary", "legal_domain"]
-        if phase == "domain":
-            domain = domain or get_default_domain()
-            config = get_domain_config(domain)
-            if config:
-                return [f.name for f in config.fields]
-            return ["state"]
-        if phase == "review":
-            all_fields = []
-            contact_config = get_phase_config("contact")
-            if contact_config:
-                all_fields.extend([f.name for f in contact_config.fields])
-            classification_config = get_phase_config("classification")
-            if classification_config:
-                all_fields.extend([f.name for f in classification_config.fields])
-            domain_config = None
-            domain = domain or get_default_domain()
-            if domain:
-                domain_config = get_domain_config(domain)
-            if domain_config:
-                all_fields.extend([f.name for f in domain_config.fields])
-            return all_fields
-        return []
+        from legal_intake.llm.phase_fields import get_fields_for_phase
+
+        return get_fields_for_phase(phase, domain)
 
     def _get_extraction_hints(self, phase: str, domain: str | None = None) -> dict[str, str]:
         """Get extraction hints for the given phase and domain."""

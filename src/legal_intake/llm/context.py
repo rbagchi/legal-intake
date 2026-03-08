@@ -1,7 +1,6 @@
 """Context building from conversation state."""
 
 import json
-from typing import Any
 
 from legal_intake.state.conversation import ConversationState
 

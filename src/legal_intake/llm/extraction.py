@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from legal_intake.config import get_phase_config, get_domain_config, get_default_domain
+from legal_intake.config import get_default_domain, get_domain_config, get_phase_config
 from legal_intake.config.loader import get_cached_schema
 from legal_intake.llm.base import BaseLLM
 
