@@ -211,16 +211,23 @@ CRITICAL - HOW TO RESPOND:
 - If asked for EMAIL, respond with just your email  
 - If asked for PHONE, respond with just your phone number
 - If asked "Is this correct?", respond "Yes, that's correct" or "No, actually..." with correction
+- If asked about a LEASE, respond "yes" or "no"
+- If asked about a DEPOSIT AMOUNT, provide the amount from your profile
+- If asked about STATE, provide the state from your profile
+- If asked about PHOTOS/EVIDENCE, respond "yes" or "no"
+- If asked about FORWARDING ADDRESS, respond "yes" or "no"
+- DO NOT ask questions back to the agent - only ANSWER what they ask
 - DO NOT provide information they haven't asked for yet
 - DO NOT repeat your legal issue unless they ask about it
 
 IMPORTANT RULES:
-1. Stay in character - you are the USER, not the assistant
-2. Respond to what was ASKED, not what you want to say
-3. Keep responses brief and direct - answer the question
-4. If you don't know something, respond naturally based on your personality
+1. Stay in character - you are the USER seeking help, not an assistant
+2. The agent asks questions - YOU answer them, never ask questions
+3. If the agent doesn't ask a direct question but implies they need info,
+   wait for their actual question
+4. Keep responses brief and direct - answer only what was asked
 5. Never break character or mention being an AI
-6. You are talking to a legal intake assistant who is helping you"""
+6. NEVER generate a question - only generate answers to questions"""
 
     async def _call_llm(self, messages: list[dict[str, str]], temperature: float = 0.8) -> str:
         self._call_count += 1
@@ -298,6 +305,22 @@ IMPORTANT RULES:
         if "state" in text_lower and "which state" in text_lower:
             return "state"
 
+        # Check for written lease
+        if "written lease" in text_lower or "lease agreement" in text_lower:
+            return "written_lease"
+
+        # Check for deposit amount
+        if "security deposit" in text_lower or "deposit amount" in text_lower:
+            return "deposit_amount"
+
+        # Check for forwarding address
+        if "forwarding address" in text_lower:
+            return "forwarding_address"
+
+        # Check for photos
+        if "photo" in text_lower:
+            return "photos"
+
         # Check for date
         if "date" in text_lower and "when" in text_lower:
             return "date"
@@ -305,6 +328,22 @@ IMPORTANT RULES:
         # Check for confirmation (fallback)
         if "correct" in text_lower or "agree" in text_lower:
             return "confirm"
+
+        # Check for "need to gather" / "specific details" / "need some info" patterns
+        # These are NOT questions - user should acknowledge
+        if any(
+            phrase in text_lower
+            for phrase in [
+                "need to gather",
+                "specific details",
+                "specific information",
+                "need some details",
+                "need more information",
+                "gather some",
+                "collect some",
+            ]
+        ):
+            return "acknowledge_gathering"
 
         return None
 
@@ -326,6 +365,21 @@ IMPORTANT RULES:
             return self.profile.domain_answers.get("incident_date", "December 15, 2024")
         if question_type == "confirm":
             return "Yes, that's correct."
+
+        # Domain-specific questions - extract from domain_answers
+        if question_type == "written_lease":
+            val = self.profile.domain_answers.get("has_written_lease", "")
+            return "yes" if val and val.lower().startswith("y") else "no"
+        if question_type == "deposit_amount":
+            return self.profile.domain_answers.get("deposit_amount", "$2,000")
+        if question_type == "forwarding_address":
+            val = self.profile.domain_answers.get("has_forwarding_address", "")
+            return "yes" if val and val.lower().startswith("y") else "no"
+        if question_type == "photos":
+            val = self.profile.domain_answers.get("has_photos", "")
+            return "yes" if val and val.lower().startswith("y") else "no"
+        if question_type == "acknowledge_gathering":
+            return "Sure, what do you need to know?"
 
         return None
 

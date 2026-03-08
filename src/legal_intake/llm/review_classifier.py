@@ -38,6 +38,33 @@ def extract_phone_digits(value: str) -> str | None:
     return None
 
 
+def filter_corrections(
+    corrections: dict[str, str],
+    current_data: dict[str, Any],
+) -> dict[str, str] | None:
+    """Filter corrections that match current values."""
+    filtered = {}
+    for field, value in corrections.items():
+        current_value = current_data.get(field)
+        if current_value is None:
+            filtered[field] = value
+            continue
+
+        new_str = str(value).lower().strip()
+        current_str = str(current_value).lower().strip()
+
+        if is_phone_field(field):
+            new_digits = extract_phone_digits(new_str)
+            current_digits = extract_phone_digits(current_str)
+            if new_digits == current_digits or new_digits == current_digits[-10:]:
+                continue
+
+        if new_str != current_str:
+            filtered[field] = value
+
+    return filtered if filtered else None
+
+
 class ReviewClassifier:
     """Classifies user response to review confirmation."""
 
@@ -83,8 +110,25 @@ class ReviewClassifier:
             f"[LiteLLM #{call_id}] classify_review success: affirmative={result.is_affirmative}"
         )
 
+        return self.apply_post_processing(result, current_data)
+
+    def apply_post_processing(
+        self,
+        result: ReviewResponseModel,
+        current_data: dict[str, Any] | None,
+    ) -> ReviewConfirmationClassification:
+        """Apply post-processing to classification result."""
+        if not result.corrections or not current_data:
+            return ReviewConfirmationClassification(
+                is_affirmative=result.is_affirmative,
+                corrections=result.corrections,
+                needs_clarification=result.needs_clarification,
+            )
+
+        filtered = filter_corrections(result.corrections, current_data)
+
         return ReviewConfirmationClassification(
-            is_affirmative=result.is_affirmative,
-            corrections=result.corrections,
+            is_affirmative=filtered is None,
+            corrections=filtered,
             needs_clarification=result.needs_clarification,
         )

@@ -15,12 +15,7 @@ system_prompt: |
   IMPORTANT: If the user already described their legal issue in an earlier message 
   (before you had their contact info), acknowledge that you saw it and summarize it back 
   to them before asking for confirmation.
-  
-  EXAMPLE - User already mentioned their issue earlier:
-  If the user said "I was hit by a car" in turn 0, but you're just now in classification phase:
-  "Thank you for your patience. Earlier you mentioned you were hit by a car - is that correct? 
-   Based on what you've described, this appears to be a personal injury matter."
-  
+   
   Listen to their description and identify the legal domain.
   Propose a classification and ask for confirmation.
   If the user disagrees, ask clarifying questions to reclassify.
