@@ -31,6 +31,8 @@ A multi-phase conversational AI agent that guides users through legal intake:
 
 ## Architecture
 
+The system uses **one agent with dynamic configs** - not separate agents:
+
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
 │   Streamlit │     │   FastAPI   │     │  SQLite DB  │
@@ -38,40 +40,80 @@ A multi-phase conversational AI agent that guides users through legal intake:
 └─────────────┘     │  (8000)     │     │   Messages) │
                     └──────┬──────┘     └─────────────┘
                            │
-                    ┌──────▼──────┐
-                    │   Hybrid     │
-                    │  ReAct Agent │
-                    │ (LLM + Tools)│
-                    └──────┬──────┘
+                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│              HybridReActAgent (Single Agent)                   │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │ 1. EXTRACT: Parse user input into structured fields     │  │
+│  │ 2. ROUTE: Decide next action (question/review/phase)    │  │
+│  │ 3. DETECT: Analyze emotional state for empathy         │  │
+│  └──────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────┘
                            │
-          ┌────────────────┼────────────────┐
-          │                │                │
-    ┌─────▼─────┐    ┌─────▼─────┐    ┌─────▼─────┐
-    │  Extract  │    │   Ask     │    │ Generate  │
-    │   Fields  │    │ Questions │    │  Review   │
-    └─────┬─────┘    └─────┬─────┘    └─────┬─────┘
-          │                │                │
-    ┌─────▼────────────────▼────────────────▼─────┐
-    │              LLMFacade (LiteLLM)             │
-    │   (OpenAI, Groq, NVIDIA, Anthropic)          │
-    └──────────────────────────────────────────────┘
+           ┌───────────────┼───────────────┐
+           │               │               │
+           ▼               ▼               ▼
+    ┌────────────┐   ┌──────────────┐  ┌──────────────┐
+    │   Contact  │   │Classification │  │    Domain   │
+    │   Config   │   │    Config     │  │    Config    │
+    │ (name,     │   │ (issue,       │  │ (varies by   │
+    │  email)    │   │  domain)      │  │  domain)     │
+    └────────────┘   └──────────────┘  └──────────────┘
 ```
+
+### The Agentic Loop: Reasoning + Dynamic Routing
+
+The key agentic behavior is in **routing after classification**:
+
+```
+User provides issue → Classification Agent reasons → outputs domain
+                                          │
+                                          ▼
+                              ┌─────────────────────────┐
+                              │  Dynamic Config Loader  │
+                              │ (domain_extender.py)    │
+                              └───────────┬─────────────┘
+                                          │
+                    "immigration" ──────▶ loads immigration.yaml
+                    "landlord_tenant" ──▶ loads landlord_tenant.yaml
+                    "personal_injury" ─▶ loads personal_injury.yaml
+                                          │
+                                          ▼
+                              ┌─────────────────────────┐
+                              │  Domain-Specific Agent  │
+                              │  - Custom system prompt │
+                              │  - Domain fields        │
+                              │  - Domain empathy       │
+                              └─────────────────────────┘
+```
+
+**This is where the intelligence lives:**
+1. Classification uses LLM to extract legal domain from user's issue description
+2. Router maps domain → loads corresponding YAML config
+3. Agent runs with domain-specific context (different prompts, questions, empathy)
+
+The agent doesn't just follow a script - it **reasons** about the user's situation, then **routes** to the appropriate domain context.
 
 ---
 
 ## Key Design Decisions
 
-### 1. Hybrid ReAct Agent
+### 1. Hybrid ReAct Agent with Dynamic Routing
 
-Instead of pure LLM prompting, we use a **hybrid approach**:
+Instead of pure LLM prompting or hardcoded agent chains, we use a **single agent with dynamic configuration**:
 
-- **ReAct-style tool selection**: Agent decides at each turn whether to extract fields, ask questions, generate review, or add empathy
+- **ReAct-style reasoning**: Agent decides at each turn whether to extract fields, ask questions, generate review, or add empathy
+- **Dynamic domain routing**: After classification, the agent dynamically loads domain-specific config
 - **Config-driven**: Prompts and field definitions in YAML (not hardcoded)
 - **Phase-based state machine**: Clear boundaries between contact → classification → domain → review → complete
 
-**Why?** Pure LLM flow control is unpredictable. Config-driven allows non-developers to modify behavior.
+**Why?** 
+- Pure LLM flow control is unpredictable
+- Hardcoded agent chains are hard to maintain
+- Dynamic routing allows adding new legal domains without code changes
+- SME input can enhance each domain's config independently
 
-### 2. YAML-Driven Configuration
+### 2. YAML-Driven Configuration with Domain-Specific Context
 
 All domain and phase configuration in YAML files:
 
@@ -83,12 +125,56 @@ config/
 │   └── domains/
 │       ├── personal_injury.yaml
 │       ├── landlord_tenant.yaml
-│       └── ...
+│       ├── immigration.yaml       # Most sophisticated
+│       └── ... (11 total)
 ├── domains.yaml              # Domain metadata
 └── interview_prompts.yaml    # Empathy, completions
 ```
 
-**Why?** Add new legal domain without touching Python code.
+#### Domain Config Structure
+
+Each domain config includes:
+
+- **system_prompt**: Domain-specific persona and behavior
+- **intro_instruction**: How to transition to domain phase
+- **fields**: Questions to ask with required flag
+- **empathy_notes**: Sensitive handling hints
+- **review_template**: Summary format
+
+Example (immigration.yaml - most sophisticated):
+
+```yaml
+domain: immigration
+system_prompt: |
+  You are a compassionate legal intake assistant specializing in 
+  immigration matters.
+  
+  IMMIGRATION-SPECIFIC EMPATHY:
+  - Fear of deportation or family separation
+  - Uncertainty about future and status
+  ...
+  
+  EXAMPLE INTERACTIONS:
+  User: "My visa expires next month..."
+  Response: "I can understand how overwhelming that feels..."
+
+fields:
+  - name: state
+    question: What state are you currently living in?
+    required: true
+  - name: immigration_status
+    question: Current immigration status?
+    required: false
+    empathy_note: "This may be sensitive - approach gently"
+```
+
+#### Enhancing Domains with SME Input
+
+Each domain can be independently enhanced by subject matter experts:
+- Custom empathy frameworks (immigration already has this)
+- Domain-specific questions (what a family law attorney needs)
+- Priority weighting (which fields matter for case viability)
+- Validation rules (beyond just "required")
 
 ### 3. LiteLLM for Multi-Provider Support
 
