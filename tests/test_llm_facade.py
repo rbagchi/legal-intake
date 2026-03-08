@@ -135,5 +135,5 @@ class TestLLMFacadeClose:
         """Test close cleans up resources."""
         facade = LLMFacade()
         facade.close()
-        # LLMFacade.close() sets _router to None
-        assert facade._router is None
+        # LLMFacade.close() sets _client to None
+        assert facade._client is None

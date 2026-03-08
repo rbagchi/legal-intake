@@ -113,68 +113,32 @@ class LLMFacade(BaseLLM):
         super().__init__(config)
 
         self._call_count = 0
-        self._router: Router | None = None
-        self._client: instructor.Instructor | None = None
+        self._client = None
 
-        model_cfg = self._build_model_list()[0]["litellm_params"]
+        # Use the new router module
+        from legal_intake.llm.router import build_model_list
+
+        model_cfg = build_model_list(self.config)[0]["litellm_params"]
         logger.info(
             f"[AGENT_LLM] Init: provider={self.config.provider}, "
             f"model={self.config.model}, full={model_cfg['model']}"
         )
 
-    def _build_model_list(self) -> list[dict[str, Any]]:
-        rpm = settings.rate_limit_per_minute
-        model_name = self.config.model or "moonshotai/kimi-k2-instruct"
+    def _get_router(self):
+        """Get or create LiteLLM router using the router module."""
+        from legal_intake.llm.router import LLMClient
 
-        if self.config.provider == "groq":
-            return [
-                {
-                    "model_name": "default",
-                    "litellm_params": {
-                        "model": f"groq/{model_name}",
-                        "api_key": settings.groq_api_key,
-                        "rpm": rpm,
-                    },
-                }
-            ]
-        elif self.config.provider == "nvidia":
-            return [
-                {
-                    "model_name": "default",
-                    "litellm_params": {
-                        "model": f"nvidia_nim/{model_name}",
-                        "api_key": settings.nvidia_api_key,
-                        "rpm": rpm,
-                    },
-                }
-            ]
-        else:
-            return [
-                {
-                    "model_name": "default",
-                    "litellm_params": {
-                        "model": model_name,
-                        "api_key": settings.openai_api_key,
-                        "rpm": rpm,
-                    },
-                }
-            ]
+        if self._client is None:
+            self._client = LLMClient(self.config)
+        return self._client.get_router()
 
-    def _get_router(self) -> Router:
-        if self._router is None:
-            self._router = Router(
-                model_list=self._build_model_list(),
-                routing_strategy="simple-shuffle",
-                num_retries=3,
-                retry_after=10,
-            )
-            self._client = instructor.from_litellm(self._router.acompletion)
-        return self._router
+    def _get_client(self):
+        """Get or create instructor client using the router module."""
+        from legal_intake.llm.router import LLMClient
 
-    def _get_client(self) -> instructor.Instructor:
-        self._get_router()
-        assert self._client is not None
-        return self._client
+        if self._client is None:
+            self._client = LLMClient(self.config)
+        return self._client.get_instructor_client()
 
     async def generate(
         self,
@@ -214,38 +178,10 @@ class LLMFacade(BaseLLM):
             raise LLMError(f"LLM generation failed: {e}", provider="litellm") from e
 
     def _extract_context(self, state: ConversationState) -> str:
-        parts: list[str] = []
-        phase = state.get("phase")
-        if phase:
-            parts.append(f"Current phase: {phase}")
+        """Extract context from state using the context module."""
+        from legal_intake.llm.context import build_context
 
-        turn_count = state.get("turn_count", 0)
-        parts.append(f"Turn: {turn_count}")
-
-        contact = state.get("contact_data")
-        if contact:
-            parts.append(f"Contact: {json.dumps(contact, default=str)}")
-
-        issue = state.get("issue_data")
-        if issue:
-            parts.append(f"Issue: {json.dumps(issue, default=str)}")
-
-        domain = state.get("domain_data")
-        if domain:
-            parts.append(f"Domain data: {json.dumps(domain, default=str)}")
-
-        messages = state.get("messages", [])
-        if messages:
-            recent = messages[-4:] if len(messages) > 4 else messages
-            msg_lines = []
-            for msg in recent:
-                role = msg.get("role", "unknown")
-                content = msg.get("content", "")[:100]
-                msg_lines.append(f"{role}: {content}...")
-            if msg_lines:
-                parts.append("Recent conversation:\n" + "\n".join(msg_lines))
-
-        return "\n".join(parts) if parts else ""
+        return build_context(state)
 
     async def classify_domain(
         self,
@@ -562,7 +498,8 @@ Examples:
         return self._call_count
 
     def close(self) -> None:
-        self._router = None
+        if self._client:
+            self._client.close()
         self._client = None
 
     @classmethod

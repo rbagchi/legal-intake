@@ -87,6 +87,10 @@ class DumbLLM(BaseLLM):
         super().__init__(config)
         self.call_count = 0
 
+    def get_instructor_client(self):
+        """Return self for compatibility with extraction tests."""
+        return self
+
     async def generate(self, prompt: str, state: ConversationState | None = None) -> LLMResponse:
         self.call_count += 1
         if "contact" in prompt.lower() or "name" in prompt.lower():
