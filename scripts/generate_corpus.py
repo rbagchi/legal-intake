@@ -46,10 +46,23 @@ async def score_conversation(conv_log: list, domain: str) -> dict:
     if not conv_log:
         return scores
 
-    last_phase = (
-        conv_log[-1].get("phase", "unknown") if isinstance(conv_log[-1], dict) else "unknown"
-    )
-    scores["completion"] = 100 if last_phase == "complete" else 30
+    # Check for completion in agent messages
+    completion_phrases = [
+        "completing the intake",
+        "thank you for completing",
+        "intake is complete",
+        "we'll be in touch soon",
+    ]
+
+    is_complete = False
+    for entry in conv_log:
+        if isinstance(entry, dict) and entry.get("role") == "agent":
+            content = entry.get("content", "").lower()
+            if any(phrase in content for phrase in completion_phrases):
+                is_complete = True
+                break
+
+    scores["completion"] = 100 if is_complete else 30
 
     conversation_text = ""
     for entry in conv_log:
