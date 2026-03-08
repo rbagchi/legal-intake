@@ -263,8 +263,6 @@ async def run_conversation(
     user_model: str = "meta-llama/llama-4-scout-17b-16e-instruct",
 ) -> tuple[list, dict, str, dict]:
     """Run a single conversation with given personality and domain."""
-    from playwright.async_api import async_playwright
-
     from legal_intake.simulator.llama_user import (
         LlamaUser,
         PersonalityType,
@@ -314,49 +312,36 @@ async def run_conversation(
 
     transcript = []
 
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=True)
-        context = await browser.new_context()  # No video recording
-        page = await context.new_page()
+    # Pure API conversation - no Playwright needed
+    transcript.append({"turn": 0, "role": "agent", "content": agent_message})
 
-        try:
-            await page.goto(UI_URL, timeout=30000)
-            await page.wait_for_load_state("networkidle")
-            await page.wait_for_timeout(2000)
+    user_message = await user.start_conversation(agent_message)
+    transcript.append({"turn": 0.5, "role": "user", "content": user_message})
 
-            transcript.append({"turn": 0, "role": "agent", "content": agent_message})
+    turn = 1
+    while turn < max_turns:
+        api_resp = requests.post(
+            f"{API_BASE}/session/{session_id}/message",
+            json={"message": user_message},
+        )
+        if api_resp.status_code != 200:
+            print(f"    API error: {api_resp.status_code}")
+            break
+        api_data = api_resp.json()
+        agent_message = api_data.get("agent_message", "")
+        transcript.append({"turn": turn, "role": "agent", "content": agent_message})
 
-            user_message = await user.start_conversation(agent_message)
-            transcript.append({"turn": 0.5, "role": "user", "content": user_message})
+        api_phase = api_data.get("phase", "unknown")
+        if api_phase == "complete":
+            print(f"    ✓ Completed ({turn} turns)")
+            break
+        elif turn == max_turns - 1:
+            print(f"    ✓ Max turns reached ({turn} turns)")
 
-            turn = 1
-            while turn < max_turns:
-                api_resp = requests.post(
-                    f"{API_BASE}/session/{session_id}/message",
-                    json={"message": user_message},
-                )
-                if api_resp.status_code != 200:
-                    print(f"    API error: {api_resp.status_code}")
-                    break
-                api_data = api_resp.json()
-                agent_message = api_data.get("agent_message", "")
-                transcript.append({"turn": turn, "role": "agent", "content": agent_message})
-
-                api_phase = api_data.get("phase", "unknown")
-                if api_phase == "complete":
-                    print(f"    ✓ Completed ({turn} turns)")
-                    break
-                elif turn == max_turns - 1:
-                    print(f"    ✓ Max turns reached ({turn} turns)")
-
-                user_response = await user.respond(agent_message)
-                user_message = user_response
-                transcript.append({"turn": turn + 0.5, "role": "user", "content": user_message})
-                turn += 1
-
-        finally:
-            await context.close()
-            await browser.close()
+        user_response = await user.respond(agent_message)
+        user_message = user_response
+        transcript.append({"turn": turn + 0.5, "role": "user", "content": user_message})
+        turn += 1
 
     user.close()
 
@@ -429,15 +414,17 @@ async def main():
     print(f"Personalities: {len(personalities)}")
     print(f"Total runs: {len(domains) * len(personalities)}")
     print("=" * 60)
-
     results = []
     total = len(domains) * len(personalities)
-    current = 0
+    task_times: list[float] = []
+    start_time = datetime.datetime.now()
 
-    for domain in domains:
-        for personality in personalities:
-            current += 1
-            print(f"\n[{current}/{total}] {domain} / {personality}")
+    print()  # Blank line before progress
+
+    for i, domain in enumerate(domains):
+        for j, personality in enumerate(personalities):
+            task_start = datetime.datetime.now()
+            print(f"[{len(results) + 1}/{total}] {domain} / {personality}...", end=" ", flush=True)
             try:
                 transcript, profile_ctx, video_name, scores = await run_conversation(
                     output_dir=args.output_dir,
@@ -457,7 +444,7 @@ async def main():
                     }
                 )
             except Exception as e:
-                print(f"  ERROR: {e}")
+                print(f"ERROR: {e}")
                 results.append(
                     {
                         "domain": domain,
@@ -465,6 +452,20 @@ async def main():
                         "error": str(e),
                     }
                 )
+
+            task_time = (datetime.datetime.now() - task_start).total_seconds()
+            task_times.append(task_time)
+
+            avg_time = sum(task_times) / len(task_times)
+            remaining = total - len(results)
+            eta = avg_time * remaining
+
+            eta_str = f"{int(eta)}s" if eta < 60 else f"{int(eta / 60)}m"
+            bar_width = 20
+            filled = int(bar_width * len(results) / total)
+            bar = "█" * filled + "░" * (bar_width - filled)
+
+            print(f"\r  {bar} {len(results)}/{total} | ETA: {eta_str} ", end="\r", flush=True)
 
     results_file = Path(args.output_dir) / "corpus_summary.json"
     with open(results_file, "w") as f:
