@@ -28,6 +28,77 @@ UI_URL = "http://localhost:8501"
 API_BASE = "http://127.0.0.1:8000/api/v1"
 
 
+async def score_conversation(conv_log: list, domain: str) -> dict:
+    """Score conversation using LLM evaluation.
+
+    Returns scores 0-100 for each axis.
+    """
+    from legal_intake.llm.facade import LLMFacade
+
+    scores = {
+        "fluidity": 50,
+        "empathy": 50,
+        "helpfulness": 50,
+        "relevance": 50,
+        "completion": 0,
+    }
+
+    if not conv_log:
+        return scores
+
+    last_phase = (
+        conv_log[-1].get("phase", "unknown") if isinstance(conv_log[-1], dict) else "unknown"
+    )
+    scores["completion"] = 100 if last_phase == "complete" else 30
+
+    conversation_text = ""
+    for entry in conv_log:
+        if not isinstance(entry, dict):
+            continue
+        role = entry.get("role", "unknown")
+        content = entry.get("content", "")
+        conversation_text += f"{role.upper()}: {content}\n\n"
+
+    evaluation_prompt = f"""You are evaluating a legal intake conversation. Rate the agent's performance on each axis from 0-100.
+
+Conversation:
+{conversation_text}
+
+Evaluate ONLY the agent's responses (not the user's). Consider the legal domain: {domain}
+
+Provide scores for:
+1. FLUIDITY: Does the conversation flow naturally? Check for abrupt endings, loops, repetitions, or awkward transitions.
+2. EMPATHY: Does the agent acknowledge the user's emotions, concerns, or situation? Look for validation, understanding, and supportive language.
+3. HELPFULNESS: Does the agent guide the conversation effectively? Check if they ask appropriate questions, provide clear information, and help gather needed details.
+4. RELEVANCE: Do the agent's responses address the user's specific situation? Check for domain-appropriate questions and responses relevant to the user's legal issue.
+
+Respond in this exact format:
+FLUIDITY: <score>
+EMPATHY: <score>
+HELPFULNESS: <score>
+RELEVANCE: <score>"""
+
+    try:
+        llm = LLMFacade()
+        response = await llm.generate(evaluation_prompt)
+        response_text = response.content if hasattr(response, "content") else str(response)
+        llm.close()
+
+        for line in response_text.strip().split("\n"):
+            line = line.strip()
+            if ":" in line:
+                key, value = line.split(":", 1)
+                key = key.strip().lower()
+                try:
+                    scores[key] = int(value.strip())
+                except ValueError:
+                    pass  # SIM105
+    except Exception as e:
+        print(f"    Warning: LLM scoring failed: {e}")
+
+    return scores
+
+
 DOMAIN_PROFILES = {
     "personal_injury": {
         "name": "Jordan Mitchell",
@@ -269,9 +340,19 @@ async def run_conversation(
     user.close()
 
     transcript_file = Path(output_dir) / f"{video_name}_transcript.json"
-    save_transcript(transcript, str(transcript_file))
 
-    return transcript, profile.to_context_string(), video_name
+    scores = await score_conversation(transcript, domain)
+
+    full_data = {
+        "domain": domain,
+        "personality": personality_type.value,
+        "profile": profile.to_context_string(),
+        "transcript": transcript,
+        "scores": scores,
+    }
+    save_transcript(full_data, str(transcript_file))
+
+    return transcript, profile.to_context_string(), video_name, scores
 
 
 async def main():
@@ -337,7 +418,7 @@ async def main():
             current += 1
             print(f"\n[{current}/{total}] {domain} / {personality}")
             try:
-                transcript, profile_ctx, video_name = await run_conversation(
+                transcript, profile_ctx, video_name, scores = await run_conversation(
                     output_dir=args.output_dir,
                     personality=personality,
                     domain=domain,
@@ -351,6 +432,7 @@ async def main():
                         "personality": personality,
                         "video_name": video_name,
                         "turns": len(transcript),
+                        "scores": scores,
                     }
                 )
             except Exception as e:
