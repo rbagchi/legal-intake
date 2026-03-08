@@ -1,7 +1,10 @@
 """ReACT agents for legal intake."""
 
+import warnings
+from typing import Any
+
 from legal_intake.agents.base import AgentAction, AgentConfig, AgentResponse, BaseAgent
-from legal_intake.agents.react_agent import ReActInterviewAgent
+from legal_intake.agents.hybrid_react_agent import HybridReActAgent
 from legal_intake.agents.state_manager import (
     StateManager,
     get_data_key,
@@ -16,12 +19,30 @@ from legal_intake.agents.tools import (
     validate_field,
 )
 
+
+class ReActInterviewAgent(HybridReActAgent):
+    """DEPRECATED: Use HybridReActAgent instead.
+
+    This class is kept for backward compatibility.
+    All new code should use HybridReActAgent directly.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        warnings.warn(
+            "ReActInterviewAgent is deprecated. Use HybridReActAgent instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        super().__init__(*args, **kwargs)
+
+
 __all__ = [
     "BaseAgent",
     "AgentConfig",
     "AgentResponse",
     "AgentAction",
-    "ReActInterviewAgent",
+    "HybridReActAgent",  # Primary agent - use this
+    "ReActInterviewAgent",  # Deprecated alias
     "StateManager",
     "get_data_key",
     "get_missing_fields",

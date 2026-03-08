@@ -287,7 +287,13 @@ Respond with ONLY the domain key (e.g., personal_injury, employment_law)."""
             if domain_key in content_normalized or content_normalized in domain_key:
                 return domain_key
 
-    except Exception:
-        pass
+    except (KeyError, TypeError, ValueError) as e:
+        import logging
+
+        logging.getLogger(__name__).warning(f"Domain lookup error: {e}")
+    except Exception as e:
+        import logging
+
+        logging.getLogger(__name__).exception(f"Unexpected error in domain lookup: {e}")
 
     return None

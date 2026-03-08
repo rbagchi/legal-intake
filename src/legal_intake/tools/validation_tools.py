@@ -95,7 +95,12 @@ def _validate_state(value: Any) -> tuple[bool, str]:
             return True, ""
         else:
             return False, f"Invalid US state: {value}"
+    except (KeyError, LookupError, TypeError):
+        return False, f"Invalid US state: {value}"
     except Exception:
+        import logging
+
+        logging.getLogger(__name__).warning(f"Unexpected error validating state: {e}")
         return False, f"Invalid US state: {value}"
 
 

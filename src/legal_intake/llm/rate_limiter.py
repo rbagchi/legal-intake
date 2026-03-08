@@ -100,12 +100,21 @@ class RateLimiter:
     @contextmanager
     def _get_db_cursor(self):
         """Get database cursor with context manager."""
+        import logging
+
+        logger = logging.getLogger(__name__)
+
         if self._db_conn:
             cursor = self._db_conn.cursor()
             try:
                 yield cursor
                 self._db_conn.commit()
-            except Exception:
+            except OSError as e:
+                logger.error(f"Database error in rate limiter: {e}")
+                self._db_conn.rollback()
+                raise
+            except Exception as e:
+                logger.exception(f"Unexpected error in rate limiter: {e}")
                 self._db_conn.rollback()
                 raise
         else:

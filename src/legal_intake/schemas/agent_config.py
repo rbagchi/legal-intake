@@ -47,22 +47,30 @@ def get_default_domain() -> str:
 
 def get_domain_descriptions_text() -> str:
     """Get formatted domain descriptions for LLM classification prompt."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     try:
         from legal_intake.config import get_all_domain_summaries
 
         return get_all_domain_summaries()
-    except Exception:
-        return ""
+    except Exception as e:
+        logger.error(f"Failed to load domain descriptions: {e}")
+        raise
 
 
 def get_phase_config(phase: str) -> PhaseConfig | None:
     """Get configuration for a phase (delegates to YAML)."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     try:
         from legal_intake.config import get_phase_config as yaml_get_phase_config
 
         config = yaml_get_phase_config(phase)
         if config:
-            # Convert from AgentConfig to PhaseConfig
             return PhaseConfig(
                 name=config.name or phase,
                 system_prompt=config.system_prompt,
@@ -78,23 +86,26 @@ def get_phase_config(phase: str) -> PhaseConfig | None:
                     )
                     for f in config.fields
                 ],
-                confirmation_prompt=config.confirmation_prompt
-                or "Please review the information above.",
+                confirmation_prompt=config.confirmation_prompt or "Please.",
                 revision_prompt=config.revision_prompt or "What would you like to revise?",
             )
-    except Exception:
-        pass
+    except Exception as e:
+        logger.error(f"Failed to load phase config for {phase}: {e}")
+        raise
     return None
 
 
 def get_domain_config(domain: str) -> DomainPhaseConfig | None:
     """Get configuration for a domain-specific phase (delegates to YAML)."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     try:
         from legal_intake.config import get_domain_config as yaml_get_domain_config
 
         config = yaml_get_domain_config(domain)
         if config:
-            # Convert from AgentConfig to DomainPhaseConfig
             return DomainPhaseConfig(
                 domain=config.domain or domain,
                 system_prompt=config.system_prompt,
@@ -113,13 +124,18 @@ def get_domain_config(domain: str) -> DomainPhaseConfig | None:
                 pre_extract=config.pre_extract,
                 next_steps=config.next_steps,
             )
-    except Exception:
-        pass
+    except Exception as e:
+        logger.error(f"Failed to load domain config for {domain}: {e}")
+        raise
     return None
 
 
 def get_domain_description(domain: str) -> DomainDescription | None:
     """Get description for a domain (delegates to YAML)."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     try:
         from legal_intake.config import get_domain_info
 
@@ -131,19 +147,25 @@ def get_domain_description(domain: str) -> DomainDescription | None:
                 summary=info.summary,
                 keywords=[],
             )
-    except Exception:
-        pass
+    except Exception as e:
+        logger.error(f"Failed to load domain description for {domain}: {e}")
+        raise
     return None
 
 
 def get_all_domains() -> list[str]:
     """Get all available domain names (delegates to YAML)."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
     try:
         from legal_intake.config import get_all_domain_names
 
         return get_all_domain_names()
-    except Exception:
-        return []
+    except Exception as e:
+        logger.error(f"Failed to load domain list: {e}")
+        raise
 
 
 def register_domain_config(domain: str, config: DomainPhaseConfig) -> None:
