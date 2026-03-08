@@ -101,7 +101,6 @@ class LLMClient:
                 num_retries=3,
                 retry_after=10,
                 set_verbose=False,
-                max_parallel_requests=1,
             )
         return self._router
 
