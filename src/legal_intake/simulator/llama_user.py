@@ -191,9 +191,8 @@ class LlamaUser:
                 num_retries=3,
                 retry_after=10,
                 set_verbose=False,
+                max_parallel_requests=1,
             )
-            # Prevent callback accumulation
-            self._router.callbacks = []
         return self._router
 
     def _build_system_prompt(self) -> str:
