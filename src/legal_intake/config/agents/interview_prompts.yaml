@@ -137,4 +137,11 @@ phase_intros:
   review: |
     Let me show you a summary of all the information we've collected.
 
+  # Fallback defaults (used when config is missing)
+  fallback_contact: "Hello! I'm here to help with your legal intake."
+  fallback_classification: "Thank you. Now I'd like to understand your legal situation."
+  fallback_domain: "Let me ask some specific questions about your case."
+  fallback_review: "Let me show you a summary of all the information we've collected."
+  fallback_generic: "Let's continue."
+
 completion_message: "Thank you for completing the intake. We'll be in touch soon."

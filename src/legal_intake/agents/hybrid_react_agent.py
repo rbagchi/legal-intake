@@ -12,6 +12,7 @@ The LLM can choose to:
 - Summarize progress
 """
 
+import logging
 from contextlib import suppress
 from typing import Any
 
@@ -595,13 +596,11 @@ class HybridReActAgent(BaseAgent):
             intro_template = prompts.phase_intros[phase_str]
 
         if not intro_template:
-            defaults = {
-                "contact": "Hello! I'm here to help with your legal intake.",
-                "classification": "Thank you. Now I'd like to understand your legal situation.",
-                "domain": "Let me ask some specific questions about your case.",
-                "review": "Let me show you a summary of all the information we've collected.",
-            }
-            intro_template = defaults.get(phase_str, "Let's continue.")
+            fallback_key = f"fallback_{phase_str}"
+            intro_template = getattr(prompts, fallback_key, None)
+            if not intro_template:
+                intro_template = getattr(prompts, "fallback_generic", "Let's continue.")
+                logging.warning(f"No intro for phase '{phase_str}', using fallback")
 
         user_name = contact_data.get("full_name", "")
 
