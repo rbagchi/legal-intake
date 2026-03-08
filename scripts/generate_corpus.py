@@ -248,7 +248,7 @@ async def run_conversation(
     max_turns: int = 20,
     user_provider: str = "groq",
     user_model: str = "meta-llama/llama-4-scout-17b-16e-instruct",
-) -> tuple[list, dict, str]:
+) -> tuple[list, dict, str, dict]:
     """Run a single conversation with given personality and domain."""
     from playwright.async_api import async_playwright
 
@@ -262,10 +262,21 @@ async def run_conversation(
     video_name = f"CORPUS_{domain}_{personality}_{timestamp}"
 
     domain_config = DOMAIN_PROFILES.get(domain, DOMAIN_PROFILES["personal_injury"])
+
+    # Create unique email with Gmail+ pattern to verify session isolation
+    base_email = domain_config["email"].split("@")[0]
+    email_domain = (
+        domain_config["email"].split("@")[1] if "@" in domain_config["email"] else "email.com"
+    )
+    unique_email = (
+        f"{base_email}+{domain[:2]}{personality[:2]}{timestamp.replace('-', '').replace(':', '')}@"
+    )
+    unique_phone = f"{domain_config['phone'].replace('-', '')[:6]}{timestamp[-4:]}"
+
     profile = UserProfileData(
         name=domain_config["name"],
-        email=domain_config["email"],
-        phone=domain_config["phone"],
+        email=unique_email + email_domain,
+        phone=unique_phone,
         preferred_contact=domain_config["preferred_contact"],
         issue_summary=domain_config["issue_summary"],
         domain_answers=domain_config["domain_answers"],
