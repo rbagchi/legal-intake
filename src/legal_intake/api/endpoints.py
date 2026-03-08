@@ -211,9 +211,9 @@ async def get_session(
     if not state:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    from legal_intake.state.conversation import calculate_completion_percent
+
     from legal_intake.db.models import ConversationSession
-    from sqlalchemy import select
+    from legal_intake.state.conversation import calculate_completion_percent
 
     completion = calculate_completion_percent(state)
     phase = state.get("phase", AgentPhase.CONTACT)

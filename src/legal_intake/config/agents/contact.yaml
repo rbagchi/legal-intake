@@ -64,10 +64,11 @@ fields:
   
   - name: email
     type: string
-    description: Email address
+    description: Email address (must contain @ and domain like .com)
     question: What's the best email to reach you?
     required: true
-    extraction_hint: "look for @ symbol"
+    extraction_hint: "Extract the actual email address containing @ (e.g., test@example.com). Do NOT use the word 'email' as the value. If the user says just 'email' without an address, keep asking until they provide an actual email address."
+    validation_pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
     empathy_note: "Acknowledge if they mention timing/urgency"
   
   - name: phone
@@ -98,7 +99,7 @@ interview_config:
   max_turns_per_field: 3
   allow_skip: false
 
-confirmation_prompt: "Please review the information above. Would you like to revise anything?"
+confirmation_prompt: "Is this correct, or would you like to make any changes?"
 revision_prompt: "What would you like to revise?"
 
 review_template: |

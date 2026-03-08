@@ -2,7 +2,6 @@
 """Test personal_injury domain with external config."""
 
 import asyncio
-import os
 import uuid
 
 from dotenv import load_dotenv
@@ -17,7 +16,7 @@ from legal_intake.llm import get_facade
 from legal_intake.llm.base import LLMConfig
 from legal_intake.pipeline.graph import IntakePipeline
 from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
-from legal_intake.state.conversation import create_initial_state, calculate_completion_percent
+from legal_intake.state.conversation import calculate_completion_percent, create_initial_state
 
 
 async def test_personal_injury():
@@ -45,7 +44,7 @@ async def test_personal_injury():
     state = create_initial_state(session_id)
 
     print(f"\n{'=' * 60}")
-    print(f"PERSONAL INJURY DOMAIN TEST")
+    print("PERSONAL INJURY DOMAIN TEST")
     print(f"{'=' * 60}\n")
 
     user_message = await user.start_conversation()
@@ -74,7 +73,7 @@ async def test_personal_injury():
         turn += 1
 
     print(f"\n{'=' * 60}")
-    print(f"FINAL STATE")
+    print("FINAL STATE")
     print(f"{'=' * 60}")
     print(f"Phase: {state.get('phase')}")
     print(f"Turns: {turn}")

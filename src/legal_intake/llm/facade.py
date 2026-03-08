@@ -243,7 +243,7 @@ class LLMFacade(BaseLLM):
                 content = msg.get("content", "")[:100]
                 msg_lines.append(f"{role}: {content}...")
             if msg_lines:
-                parts.append(f"Recent conversation:\n" + "\n".join(msg_lines))
+                parts.append("Recent conversation:\n" + "\n".join(msg_lines))
 
         return "\n".join(parts) if parts else ""
 

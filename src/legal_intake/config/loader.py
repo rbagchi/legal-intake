@@ -7,10 +7,6 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-from functools import lru_cache
-
-from pydantic import BaseModel
-
 from legal_intake.config.models import (
     AgentConfig,
     DomainDescription,
@@ -221,4 +217,56 @@ def get_phase_config(phase: str) -> AgentConfig | None:
         return get_contact_agent()
     elif phase == "classification":
         return get_classification_agent()
+    return None
+
+
+async def classify_domain_from_text(issue_text: str, llm: Any) -> str | None:
+    """Classify domain from issue text using config-based domain descriptions.
+
+    This is fully configurable - domains come from the domains.yaml config file,
+    so adding a new domain only requires config changes, not code.
+
+    Args:
+        issue_text: The user's issue description
+        llm: LLM instance for classification
+
+    Returns:
+        Domain key (e.g., 'personal_injury', 'employment_law') or None
+    """
+    domains = get_all_domain_descriptions()
+    if not domains:
+        return None
+
+    # Build classification prompt with all configured domains
+    domain_list = []
+    for domain_key, domain_info in domains.items():
+        summary = domain_info.get("summary", "")
+        display = domain_info.get("display_name", domain_key.replace("_", " ").title())
+        domain_list.append(f"- {domain_key}: {summary}")
+
+    prompt = f"""Classify this legal issue into one of these domains:
+
+{chr(10).join(domain_list)}
+
+Issue: {issue_text}
+
+Respond with ONLY the domain key (e.g., personal_injury, employment_law)."""
+
+    try:
+        response = await llm.generate(prompt)
+        content = response.content.strip() if hasattr(response, "content") else str(response)
+
+        # Validate the response is a known domain
+        content_normalized = content.lower().replace(" ", "_")
+        if content_normalized in domains:
+            return content_normalized
+
+        # Try to match partial names
+        for domain_key in domains:
+            if domain_key in content_normalized or content_normalized in domain_key:
+                return domain_key
+
+    except Exception:
+        pass
+
     return None

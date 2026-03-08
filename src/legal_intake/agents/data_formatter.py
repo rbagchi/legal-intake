@@ -6,8 +6,7 @@ Makes the agent domain-agnostic by reading formatting from config.
 
 import json
 
-from legal_intake.config import get_phase_config, get_domain_config
-from legal_intake.state.conversation import AgentPhase
+from legal_intake.config import get_domain_config, get_phase_config
 
 
 def format_data_summary(data: dict, phase: str, domain: str | None = None) -> str:

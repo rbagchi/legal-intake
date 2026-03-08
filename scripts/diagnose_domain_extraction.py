@@ -21,8 +21,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-from legal_intake.llm.facade import get_facade
 from legal_intake.llm.base import LLMConfig
+from legal_intake.llm.facade import get_facade
 
 DOMAIN_INPUTS = [
     {
@@ -62,8 +62,6 @@ async def test_raw_extraction(
     provider: str = "nvidia", model: str = "moonshotai/kimi-k2-instruct-0905"
 ):
     """Test raw LLM structured output for domain extraction."""
-    from langchain_core.prompts import ChatPromptTemplate
-    from langchain_openai import ChatOpenAI
 
     print("\n" + "=" * 70)
     print("RAW LLM EXTRACTION TEST")
@@ -73,7 +71,7 @@ async def test_raw_extraction(
     facade = get_facade(config=config)
 
     print(f"\nModel: {config.model}")
-    print(f"\nDomainExtraction Schema:")
+    print("\nDomainExtraction Schema:")
     schema = DomainExtraction.model_json_schema()
     print(json.dumps(schema, indent=2))
 
@@ -162,9 +160,9 @@ async def test_with_user_simulator(
     print("USER SIMULATOR FLOW TEST")
     print("=" * 70)
 
-    from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
     from legal_intake.pipeline.graph import IntakePipeline
-    from legal_intake.state.conversation import create_initial_state, AgentPhase
+    from legal_intake.simulator.llama_user import LlamaUser, PersonalityType, UserProfileData
+    from legal_intake.state.conversation import AgentPhase, create_initial_state
 
     config = LLMConfig(provider=provider, model=model)
     llm = get_facade(config=config)
@@ -206,7 +204,7 @@ async def test_with_user_simulator(
     }
     state["reviewed_phases"] = ["contact", "classification"]
 
-    print(f"\nStarting domain phase conversation...")
+    print("\nStarting domain phase conversation...")
     print(f"Expected domain data: {profile.domain_answers}")
 
     user_message = (

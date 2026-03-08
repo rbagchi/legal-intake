@@ -12,7 +12,6 @@ from pathlib import Path
 import requests
 from playwright.async_api import async_playwright
 
-
 DEFAULT_OUTPUT_DIR = "/Volumes/video/tmp/playwright/"
 API_BASE = "http://127.0.0.1:8000/api/v1"
 UI_URL = "http://localhost:8501"
@@ -52,7 +51,7 @@ def convert_to_mp4(webm_path):
         mp4_path,
     ]
 
-    print(f"🎬 Converting to MP4...")
+    print("🎬 Converting to MP4...")
     result = subprocess.run(cmd, capture_output=True, text=True)
 
     if result.returncode == 0:

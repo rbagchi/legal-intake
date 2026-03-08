@@ -88,7 +88,7 @@ class TestGetFieldRequirements:
         assert req["name"] == "email"
         assert req["type"] == "str"
         assert req["required"] is True
-        assert req["extraction_hint"] == "look for @ symbol"
+        assert "email address" in req["extraction_hint"] and "@" in req["extraction_hint"]
 
     def test_preferred_contact_requirements(self):
         """Test preferred_contact field requirements."""
@@ -151,7 +151,7 @@ class TestGetFieldExtractionHints:
         """Test contact phase extraction hints."""
         hints = get_field_extraction_hints("contact")
         assert "email" in hints
-        assert hints["email"] == "look for @ symbol"
+        assert "email address" in hints["email"] and "@" in hints["email"]
 
     def test_domain_hints(self):
         """Test domain phase hints are empty if none defined."""

@@ -594,3 +594,65 @@ dev = [
 - Keep implementations simple and idiomatic
 - Tests use DumbLLM/DumbUser (no API calls)
 - Real LLM only for integration tests and demos
+
+---
+
+## Video Generation for Testing
+
+To generate video recordings of conversations:
+
+### 1. Start servers (required)
+
+```bash
+# Terminal 1: Start API server
+cd /Users/ranjan/project/swirl-ai/legal_intake
+.venv/bin/python -m uvicorn "legal_intake.api.app:get_app" --factory --port 8000 &
+
+# Terminal 2: Start UI server  
+.venv/bin/streamlit run ui/app.py --server.port 8501 &
+```
+
+### 2. Run E2E user simulator with video
+
+```bash
+# Full test - all domains, all personas
+.venv/bin/python scripts/e2e_user_simulator.py --all-domains --all-personas
+
+# Single test - suspicious persona, employment domain
+.venv/bin/python scripts/e2e_user_simulator.py --personality suspicious --domain employment
+
+# Run baseline for comparison (switch to ReActInterviewAgent in pipeline/graph.py first)
+```
+
+### 3. Video output location
+
+All videos saved to: `/Volumes/video/tmp/playwright/`
+
+Files generated:
+- `E2E_USER_SIM_*.mp4` - Video recording
+- `E2E_USER_SIM_*_transcript.json` - Full transcript (agent + user)
+- `E2E_USER_SIM_*_ui_messages.json` - Messages from UI extraction
+- `E2E_USER_SIM_*_page.html` - Full page HTML for debugging
+
+### 4. Arguments
+
+```bash
+--personality {informed,confused,suspicious,rambling,hostile}
+--domain {personal_injury,landlord_tenant,immigration,employment}
+--max-turns 25
+--output-dir /Volumes/video/tmp/playwright/
+```
+
+### 5. Compare with baseline
+
+To compare hybrid vs baseline:
+
+```bash
+# Baseline (original ReActInterviewAgent)
+# Edit pipeline/graph.py: from ...react_agent import ReActInterviewAgent as HybridReActAgent
+.venv/bin/python scripts/e2e_user_simulator.py --personality suspicious --domain employment
+
+# Hybrid (our new implementation) 
+# Edit pipeline/graph.py: from ...hybrid_react_agent import HybridReActAgent  
+.venv/bin/python scripts/e2e_user_simulator.py --personality suspicious --domain employment
+```

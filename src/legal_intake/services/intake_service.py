@@ -7,7 +7,6 @@ Decouples API from pipeline, agent, and LLM details.
 import uuid
 from typing import Any
 
-from legal_intake.agents.react_agent import ReActInterviewAgent
 from legal_intake.config import get_phase_config
 from legal_intake.db.repository import ConversationRepository
 from legal_intake.llm.base import BaseLLM
@@ -107,9 +106,9 @@ class IntakeService:
         if not state:
             raise ValueError(f"Session not found: {session_id}")
 
-        from legal_intake.state.conversation import calculate_completion_percent
+
         from legal_intake.db.models import ConversationSession
-        from sqlalchemy import select
+        from legal_intake.state.conversation import calculate_completion_percent
 
         phase = state.get("phase", AgentPhase.CONTACT)
         completion = calculate_completion_percent(state)

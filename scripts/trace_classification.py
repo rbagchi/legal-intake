@@ -67,7 +67,7 @@ async def trace_classification(
 
     print(f"\nAgent response: {response.content}")
     print(f"Action taken: {response.action_taken}")
-    print(f"\nState after turn 1:")
+    print("\nState after turn 1:")
     print(f"  Phase: {state['phase']}")
     print(f"  Issue data: {state.get('issue_data', {})}")
     print(f"  Missing fields: {state.get('missing_fields', [])}")
@@ -91,7 +91,7 @@ async def trace_classification(
 
     print(f"\nAgent response: {response.content}")
     print(f"Action taken: {response.action_taken}")
-    print(f"\nState after turn 2:")
+    print("\nState after turn 2:")
     print(f"  Phase: {state['phase']}")
     print(f"  Issue data: {state.get('issue_data', {})}")
     print(f"  Missing fields: {state.get('missing_fields', [])}")

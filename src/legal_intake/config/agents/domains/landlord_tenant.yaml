@@ -91,5 +91,6 @@ fields:
     description: Forwarding address provided to landlord
     question: Did you provide a forwarding address to your landlord?
     required: false
+    extraction_hint: "Extract true if user mentions providing/giving forwarding address, even if they mention it in a longer answer"
 
 pre_extract: true

@@ -13,12 +13,15 @@ import os
 import subprocess
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv()
 
+import requests  # noqa: E402
+
 DEFAULT_OUTPUT_DIR = "/Volumes/video/tmp/playwright/"
 UI_URL = "http://localhost:8501"
+API_BASE = "http://127.0.0.1:8000/api/v1"
 
 
 def ensure_dir(path):
@@ -53,7 +56,7 @@ def convert_to_mp4(webm_path):
         "-y",
         mp4_path,
     ]
-    print(f"🎬 Converting to MP4...")
+    print("🎬 Converting to MP4...")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode == 0:
         mp4_size = Path(mp4_path).stat().st_size / (1024 * 1024)
@@ -123,20 +126,13 @@ async def run_ui_with_simulator(
     domain="personal_injury",
 ):
     """Run UI test with LlamaUser simulator via Playwright."""
-    from legal_intake.llm.base import LLMConfig
-    from legal_intake.llm.facade import get_facade
-    from legal_intake.pipeline.graph import IntakePipeline
+    from playwright.async_api import async_playwright
+
     from legal_intake.simulator.llama_user import (
         LlamaUser,
         PersonalityType,
         UserProfileData,
     )
-    from legal_intake.state.conversation import (
-        AgentPhase,
-        calculate_completion_percent,
-        create_initial_state,
-    )
-    from playwright.async_api import async_playwright
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     video_name = f"E2E_USER_SIM_{timestamp}"
@@ -155,11 +151,16 @@ async def run_ui_with_simulator(
     personality_type = PersonalityType(personality)
 
     # Setup agent
-    agent_config = LLMConfig(provider=agent_provider, model=agent_model)
-    llm = get_facade(config=agent_config)
-    pipeline = IntakePipeline(llm=llm)
+    # Start session via API
+    print("📡 Starting session via API...")
+    resp = requests.post(f"{API_BASE}/session/start", json={"initial_message": "Hi"})
+    data = resp.json()
+    session_id = data["session_id"]
+    agent_message = data["message"]
+    print(f"   Session: {session_id[:8]}...")
+    print(f"   Agent: {agent_message[:80]}...")
 
-    # Setup user simulator
+    # Setup user simulator (for generating responses)
     user = LlamaUser(
         personality=personality_type,
         profile=profile,
@@ -167,8 +168,6 @@ async def run_ui_with_simulator(
         model=user_model,
     )
 
-    session_id = f"e2e_{timestamp}"
-    state = create_initial_state(session_id)
     transcript = []
     ui_messages = []
 
@@ -187,14 +186,8 @@ async def run_ui_with_simulator(
             print("✅ UI Loaded")
             await page.wait_for_timeout(3000)
 
-            # Get first agent response - this will have the contact intro with CTA for name
-            state, response = await pipeline.process_message(state, "")
-            agent_message = response.content
             transcript.append({"turn": 0, "role": "agent", "content": agent_message})
-
-            print(
-                f"   Turn 0: phase={state.get('phase')}, completion={calculate_completion_percent(state):.0f}%"
-            )
+            print("   Turn 0: started via API")
 
             # Now generate user response - pass the CTA so user responds to it
             user_message = await user.start_conversation(agent_message)
@@ -202,19 +195,26 @@ async def run_ui_with_simulator(
             print(f"   User (responding to CTA): {user_message[:60]}...")
 
             turn = 1
-            while state.get("phase") != AgentPhase.COMPLETE and turn < max_turns:
-                # Send to agent via pipeline
-                state, response = await pipeline.process_message(state, user_message)
-                agent_message = response.content
+            while turn < max_turns:
+                # Send to agent via API instead of pipeline
+                print(f"   [API CALL] Sending: {user_message[:50]}...")
+                api_resp = requests.post(
+                    f"{API_BASE}/session/{session_id}/message", json={"message": user_message}
+                )
+                if api_resp.status_code != 200:
+                    print(f"   [API ERROR] {api_resp.status_code}: {api_resp.text[:100]}")
+                    break
+                api_data = api_resp.json()
+                agent_message = api_data.get("agent_message", "")
+                print(f"   [API RESP] {agent_message[:80]}...")
                 transcript.append({"turn": turn, "role": "agent", "content": agent_message})
 
-                completion = calculate_completion_percent(state)
-                phase = state.get("phase")
-                phase_value = phase.value if phase else None
-                print(f"   Turn {turn}: phase={phase_value}, completion={completion:.0f}%")
+                # Get phase from API response
+                api_phase = api_data.get("phase", "unknown")
+                print(f"   Turn {turn}: phase={api_phase}")
 
-                # Check if conversation is complete BEFORE typing in UI
-                if state.get("phase") == AgentPhase.COMPLETE:
+                # Check if conversation is complete
+                if api_phase == "complete":
                     print("✅ Conversation completed!")
                     # Type the final user confirmation that led to completion
                     print(f"   📤 UI: {user_message[:50]}...")
@@ -354,7 +354,6 @@ async def run_ui_with_simulator(
                     convert_to_mp4(dest)
 
     user.close()
-    llm.close()
 
     # Save transcript
     transcript_file = Path(output_dir) / f"{video_name}_transcript.json"

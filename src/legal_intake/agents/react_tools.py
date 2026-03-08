@@ -4,19 +4,17 @@ These tools are decorated with @tool for use with LangGraph's create_react_agent
 Each tool is a function that the LLM can call to perform actions.
 """
 
-import json
 from typing import Any
 
 from legal_intake.agents.empathy_handler import EmpathyHandler
 from legal_intake.agents.state_manager import update_state_field
-from legal_intake.config import get_domain_config, get_domain_info, get_phase_config
+from legal_intake.config import get_domain_info
 from legal_intake.state.conversation import (
     AgentPhase,
     ConversationState,
     get_missing_fields_for_phase,
 )
 from legal_intake.tools.schema_tools import get_field_requirements
-from legal_intake.tools.validation_tools import sanitize_field_value
 
 
 def get_react_tools(state: ConversationState):

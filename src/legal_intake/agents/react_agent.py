@@ -23,7 +23,6 @@ from legal_intake.agents.tools import (
     extract_and_store,
     get_missing_fields,
 )
-from legal_intake.tools.schema_tools import get_field_requirements
 from legal_intake.config import (
     get_default_domain,
     get_domain_config,
@@ -38,7 +37,7 @@ from legal_intake.state.conversation import (
     ConversationState,
     get_missing_fields_for_phase,
 )
-
+from legal_intake.tools.schema_tools import get_field_requirements
 
 PHASE_NAMES = {
     AgentPhase.CONTACT: "contact information",
@@ -109,7 +108,7 @@ class ReActInterviewAgent(BaseAgent):
 
     def _get_interview_config(self, phase: AgentPhase):
         """Get interview config for the current phase."""
-        from legal_intake.config import get_phase_config, get_domain_config, get_default_domain
+        from legal_intake.config import get_default_domain, get_domain_config, get_phase_config
 
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
 

@@ -63,15 +63,19 @@ class EmpathyHandler:
         self._last_emotion_type = ""
         self._acknowledgment_count = 0
 
-    def detect_emotional_state(self, message: str) -> dict[str, bool]:
-        """Detect emotional indicators in user message.
+    def detect_emotional_state(self, message: str, llm: Any | None = None) -> dict[str, bool]:
+        """Detect emotional indicators in user message (sync fallback).
 
         Args:
             message: User's message text
+            llm: Optional LLM for detection (not used in sync version)
 
         Returns:
             Dictionary of emotion types detected
         """
+        detected: dict[str, bool] = {}
+        message_lower = message.lower()
+
         indicators = {
             "stress": [
                 "worried",
@@ -120,14 +124,54 @@ class EmpathyHandler:
             ],
         }
 
-        detected: dict[str, bool] = {}
-        message_lower = message.lower()
-
         for emotion, keywords in indicators.items():
             if any(kw in message_lower for kw in keywords):
                 detected[emotion] = True
 
         return detected
+
+    async def detect_emotional_state_async(
+        self, message: str, llm: Any | None = None
+    ) -> dict[str, bool]:
+        """Detect emotional indicators in user message using LLM (async).
+
+        Args:
+            message: User's message text
+            llm: Optional LLM for detection
+
+        Returns:
+            Dictionary of emotion types detected
+        """
+        if llm and message:
+            return await self._detect_with_llm_async(llm, message)
+        return self.detect_emotional_state(message, None)
+
+    async def _detect_with_llm_async(self, llm: Any, message: str) -> dict[str, bool]:
+        """Detect emotional state using LLM."""
+        prompt = f"""Analyze this user message from a legal intake conversation and identify any emotional indicators.
+
+Message: "{message}"
+
+Identify if the user expresses any of these emotions (respond with only the emotions present, one per line, or "none" if no emotions detected):
+- stress (worried, stressed, anxious, scared, overwhelmed)
+- urgency (urgent, deadline, expiring soon, time-sensitive)
+- frustration (angry, frustrated, fed up, refused, ignored)
+- confusion (confused, don't understand, not sure what to do)
+- crisis (emergency, desperate, nowhere to turn)"""
+
+        try:
+            response = await llm.generate(prompt)
+            content = response.content if hasattr(response, "content") else str(response)
+            content_lower = content.lower()
+
+            detected: dict[str, bool] = {}
+            emotion_types = ["stress", "urgency", "frustration", "confusion", "crisis"]
+            for emotion in emotion_types:
+                if emotion in content_lower and "none" not in content_lower:
+                    detected[emotion] = True
+            return detected
+        except Exception:
+            return {}
 
     def generate_acknowledgment(
         self,

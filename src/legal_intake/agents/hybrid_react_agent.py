@@ -12,7 +12,6 @@ The LLM can choose to:
 - Summarize progress
 """
 
-import json
 from typing import Any
 
 from legal_intake.agents.base import (
@@ -29,7 +28,6 @@ from legal_intake.agents.state_manager import (
     transition_phase,
 )
 from legal_intake.config import (
-    get_default_domain,
     get_domain_config,
     get_domain_info,
     get_interview_prompts,
@@ -135,10 +133,20 @@ You decide what to do based on the conversation context."""
         """Decide what action to take using tool-like thinking."""
 
         phase = state.get("phase", AgentPhase.CONTACT)
+
+        # If already complete, just acknowledge
+        if phase == AgentPhase.COMPLETE:
+            return state, AgentResponse(
+                content="Thank you for completing the intake. We'll be in touch soon.",
+                action_taken=AgentAction.TRANSITION_PHASE,
+                is_complete=True,
+            )
+
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
 
-        # Check if this is a review/confirmation response
-        is_confirmation = self._is_confirmation(user_message)
+        # Check if this is a review/confirmation response (only if we're actually waiting for confirmation)
+        awaiting_confirmation = state.get("awaiting_review_confirmation", False)
+        is_confirmation = awaiting_confirmation and self._is_confirmation(user_message)
         if is_confirmation:
             return await self._handle_confirmation(state, user_message)
 
@@ -149,16 +157,48 @@ You decide what to do based on the conversation context."""
             if corrections:
                 return await self._handle_corrections(state, corrections)
 
-        # Extract any fields from user message
-        extracted = self._extract_fields_from_message(user_message, state)
-        if extracted:
-            state = self._update_state_with_extracted(state, extracted)
+        # Get domain for extraction
+        domain = state.get("issue_data", {}).get("legal_domain")
+
+        # Extract any fields from user message using LLM
+        extracted = {}
+        try:
+            missing = get_missing_fields_for_phase(state)
+            if missing:
+                # For DumbLLM compatibility, pass just the user message
+                # For real LLM, we could include context for better extraction
+                extraction_text = user_message
+
+                extracted = await self.llm.extract_fields(
+                    extraction_text,
+                    missing,
+                    phase_str,
+                    domain,
+                )
+                if extracted:
+                    # Auto-derive legal_domain if issue_summary exists but legal_domain doesn't
+                    if "issue_summary" in extracted and not extracted.get("legal_domain"):
+                        from legal_intake.config.loader import classify_domain_from_text
+
+                        derived = await classify_domain_from_text(
+                            extracted["issue_summary"], self.llm
+                        )
+                        if derived:
+                            extracted["legal_domain"] = derived
+                            extracted["domain_confirmed"] = False
+
+                    state = self._update_state_with_extracted(state, extracted)
+        except Exception:
+            # Fall back to simple extraction
+            extracted = self._extract_fields_from_message(user_message, state)
+            if extracted:
+                state = self._update_state_with_extracted(state, extracted)
 
         # Check missing fields
         missing = get_missing_fields_for_phase(state)
 
-        # Detect emotional content and add empathy
-        emotional_state = self._empathy.detect_emotional_state(user_message)
+        # Detect emotional content and add empathy using LLM
+        emotional_state = await self._empathy.detect_emotional_state_async(user_message, self.llm)
         acknowledgment = ""
         if emotional_state and any(emotional_state.values()):
             acknowledgment = self._empathy.generate_acknowledgment(
@@ -330,13 +370,22 @@ You decide what to do based on the conversation context."""
         self, state: ConversationState, extracted: dict
     ) -> ConversationState:
         """Update state with extracted fields."""
+        import re
+
         from legal_intake.agents.state_manager import update_state_field
 
         phase = state.get("phase", AgentPhase.CONTACT)
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
         domain = state.get("issue_data", {}).get("legal_domain")
 
+        email_pattern = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
         for field, value in extracted.items():
+            if field == "email" and value:
+                value_str = str(value).strip().lower()
+                if value_str == "email" or not email_pattern.match(value_str):
+                    continue
+
             domain_for_update = domain if phase_str == "domain" else None
             state = update_state_field(state, field, value, domain_for_update)
 
@@ -352,6 +401,7 @@ You decide what to do based on the conversation context."""
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
         state["reviewed_phases"] = state.get("reviewed_phases", []) + [phase_str]
         self._reviewed_phases.add(phase)
+        state["awaiting_review_confirmation"] = False
 
         # Try to transition - transition_phase will handle checking if we can proceed
         state = transition_phase(state)
@@ -391,6 +441,28 @@ You decide what to do based on the conversation context."""
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
         domain = state.get("issue_data", {}).get("legal_domain")
 
+        # Check for emotional content to add empathy
+        messages = state.get("messages", [])
+        last_user_message = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user":
+                last_user_message = msg.get("content", "")
+                break
+
+        emotional_state = await self._empathy.detect_emotional_state_async(
+            last_user_message, self.llm
+        )
+        if emotional_state and any(emotional_state.values()) and not prefix:
+            turn_count = state.get("turn_count", 0)
+            acknowledgment = self._empathy.generate_acknowledgment(
+                last_user_message,
+                emotional_state,
+                domain,
+                turn_count,
+            )
+            if acknowledgment:
+                prefix = acknowledgment + "\n\n"
+
         data_key_map = {
             "contact": "contact_data",
             "classification": "issue_data",
@@ -405,7 +477,18 @@ You decide what to do based on the conversation context."""
             summary = format_data_summary(data, phase_str)
 
         config = get_phase_config(phase_str) if phase_str != "domain" else get_domain_config(domain)
-        confirm_prompt = config.confirmation_prompt if config else "Is this correct?"
+        confirm_prompt = (
+            config.confirmation_prompt
+            if config and config.confirmation_prompt
+            else "Is this correct?"
+        )
+
+        if confirm_prompt and "{domain}" in confirm_prompt:
+            domain_info = get_domain_info(domain)
+            domain_display = (
+                domain_info.display_name if domain_info else domain.replace("_", " ").title()
+            )
+            confirm_prompt = confirm_prompt.format(domain=domain_display)
 
         response_text = f"{prefix}Let me review your {phase_str.replace('_', ' ')}:\n\n{summary}\n\n{confirm_prompt}"
 
@@ -477,8 +560,25 @@ You decide what to do based on the conversation context."""
         prompts = get_interview_prompts()
         phase_str = phase.value if isinstance(phase, AgentPhase) else str(phase)
 
+        contact_data = state.get("contact_data", {})
+        issue_data = state.get("issue_data", {})
+
         intro_template = None
-        if hasattr(prompts, "phase_intros") and phase_str in prompts.phase_intros:
+
+        # For domain phase, try domain-specific intro first
+        if phase_str == "domain":
+            domain = issue_data.get("legal_domain", "")
+            if domain:
+                domain_key = f"domain_{domain}"
+                if hasattr(prompts, "phase_intros") and domain_key in prompts.phase_intros:
+                    intro_template = prompts.phase_intros[domain_key]
+
+        # Fall back to generic phase intro
+        if (
+            not intro_template
+            and hasattr(prompts, "phase_intros")
+            and phase_str in prompts.phase_intros
+        ):
             intro_template = prompts.phase_intros[phase_str]
 
         if not intro_template:
@@ -486,14 +586,68 @@ You decide what to do based on the conversation context."""
                 "contact": "Hello! I'm here to help you with your legal intake. Let me start by getting your contact information.",
                 "classification": "Thank you. Now I'd like to understand your legal situation.",
                 "domain": "Let me ask some specific questions about your case.",
+                "review": "Let me show you a summary of all the information we've collected.",
             }
             intro_template = defaults.get(phase_str, "Let's continue.")
 
-        contact_data = state.get("contact_data", {})
         user_name = contact_data.get("full_name", "")
 
-        if user_name and "{name}" in intro_template.lower():
-            intro_template = intro_template.replace("{name}", user_name.split()[0])
+        format_kwargs = {}
+        if user_name:
+            first_name = user_name.split()[0] if " " in user_name else user_name
+            format_kwargs["first_name"] = first_name
+            format_kwargs["name"] = first_name
+
+        if phase_str == "domain":
+            domain = issue_data.get("legal_domain", "")
+            if domain:
+                from legal_intake.config.loader import get_domain_info
+
+                domain_info = get_domain_info(domain)
+                format_kwargs["domain_display"] = (
+                    domain_info.display_name if domain_info else domain.replace("_", " ").title()
+                )
+
+                domain_empathy = self._empathy.generate_acknowledgment(
+                    "",
+                    {"stress": True},
+                    domain,
+                    state.get("turn_count", 0),
+                )
+                if domain_empathy:
+                    format_kwargs["domain_empathy"] = domain_empathy
+
+        if format_kwargs and "{" in intro_template:
+            try:
+                intro_template = intro_template.format(**format_kwargs)
+            except KeyError:
+                pass
+
+        if phase_str == "review":
+            contact_data = state.get("contact_data", {})
+            issue_data = state.get("issue_data", {})
+            domain_data = state.get("domain_data", {})
+            domain = issue_data.get("legal_domain", "")
+
+            from legal_intake.agents.data_formatter import format_data_summary
+
+            summary_parts = []
+            if contact_data:
+                summary_parts.append(
+                    "CONTACT INFORMATION:\n" + format_data_summary(contact_data, "contact")
+                )
+            if issue_data:
+                summary_parts.append(
+                    "ISSUE DETAILS:\n" + format_data_summary(issue_data, "classification")
+                )
+            if domain_data:
+                summary_parts.append(
+                    "CASE DETAILS:\n" + format_data_summary(domain_data, "domain", domain)
+                )
+
+            full_summary = "\n\n".join(summary_parts)
+            intro_template = f"Here's a summary of all the information I've collected:\n\n{full_summary}\n\nIs everything correct, or would you like to make any changes?"
+            state["awaiting_review_confirmation"] = True
 
         messages = state.get("messages", [])
         messages.append({"role": "agent", "content": intro_template})

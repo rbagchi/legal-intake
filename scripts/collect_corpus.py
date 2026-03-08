@@ -8,20 +8,21 @@ Run with: python scripts/collect_corpus.py
 """
 
 import asyncio
-import os
 import json
+import os
+import sys
 from datetime import datetime
 from pathlib import Path
 
-from dotenv import load_dotenv
+# Setup path before any local imports
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Load env vars before importing modules that need them
+from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv()
 
-import sys
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from legal_intake.llm.base import LLMConfig
+from legal_intake.llm.base import LLMConfig  # noqa: E402
 from legal_intake.llm.facade import get_facade
 from legal_intake.pipeline.graph import IntakePipeline
 from legal_intake.simulator.llama_user import (
@@ -35,8 +36,8 @@ from legal_intake.state.conversation import (
 )
 
 
-def score_conversation(conv_log: list, domain: str) -> dict:
-    """Score conversation on key quality axes.
+async def score_conversation_llm(llm, conv_log: list, domain: str) -> dict:
+    """Score conversation using LLM evaluation.
 
     Returns scores 0-100 for each axis.
     """
@@ -51,85 +52,49 @@ def score_conversation(conv_log: list, domain: str) -> dict:
     if not conv_log:
         return scores
 
-    agent_turns = [e for e in conv_log if e["role"] == "agent"]
-    user_turns = [e for e in conv_log if e["role"] == "user"]
-
-    if not agent_turns:
-        return scores
-
-    # Completion score (did they get to COMPLETE phase)
     last_phase = conv_log[-1].get("phase", "unknown") if conv_log else "unknown"
     scores["completion"] = 100 if last_phase == "complete" else 30
 
-    # Fluidity: check for abrupt endings, loops, repetitions
-    fluidity_issues = 0
-    recent_agent_contents = []
+    conversation_text = ""
     for entry in conv_log:
-        if entry["role"] == "agent":
-            content = entry.get("content", "")[:100].lower()
-            if content in recent_agent_contents:
-                fluidity_issues += 1
-            recent_agent_contents.append(content)
-            if len(recent_agent_contents) > 5:
-                recent_agent_contents.pop(0)
+        role = entry.get("role", "unknown")
+        content = entry.get("content", "")
+        conversation_text += f"{role.upper()}: {content}\n\n"
 
-    fluidity_score = max(0, 100 - fluidity_issues * 15)
-    scores["fluidity"] = fluidity_score
+    evaluation_prompt = f"""You are evaluating a legal intake conversation. Rate the agent's performance on each axis from 0-100.
 
-    # Empathy: check for empathy keywords and acknowledgment
-    empathy_indicators = [
-        "understand",
-        "sorry",
-        "thank you",
-        "i hear",
-        "difficult",
-        "stress",
-        "overwhelm",
-        "worry",
-        "concern",
-        "support",
-        "help",
-        "reassur",
-    ]
+Conversation:
+{conversation_text}
 
-    empathy_count = 0
-    for entry in conv_log:
-        if entry["role"] == "agent":
-            content = entry.get("content", "").lower()
-            if any(word in content for word in empathy_indicators):
-                empathy_count += 1
+Evaluate ONLY the agent's responses (not the user's). Consider the legal domain: {domain}
 
-    empathy_score = min(100, 40 + empathy_count * 10)
-    scores["empathy"] = empathy_score
+Provide scores for:
+1. FLUIDITY: Does the conversation flow naturally? Check for abrupt endings, loops, repetitions, or awkward transitions.
+2. EMPATHY: Does the agent acknowledge the user's emotions, concerns, or situation? Look for validation, understanding, and supportive language.
+3. HELPFULNESS: Does the agent guide the conversation effectively? Check if they ask appropriate questions, provide clear information, and help gather needed details.
+4. RELEVANCE: Do the agent's responses address the user's specific situation? Check for domain-appropriate questions and responses relevant to the user's legal issue.
 
-    # Helpfulness: check for questions asked vs answered
-    questions_asked = sum(1 for e in agent_turns if "?" in e.get("content", ""))
-    answers_provided = len(user_turns)
+Respond in this exact format:
+FLUIDITY: <score>
+EMPATHY: <score>
+HELPFULNESS: <score>
+RELEVANCE: <score>"""
 
-    helpfulness_score = 50
-    if questions_asked > 0:
-        answer_ratio = min(1.0, answers_provided / questions_asked)
-        helpfulness_score = 50 + int(answer_ratio * 40)
-    scores["helpfulness"] = helpfulness_score
+    try:
+        response = await llm.generate(evaluation_prompt)
+        response_text = response.content if hasattr(response, "content") else str(response)
 
-    # Relevance: check for domain-appropriate responses
-    domain_keywords = {
-        "personal_injury": ["injury", "accident", "car", "doctor", "treatment", "recovery"],
-        "landlord_tenant": ["landlord", "deposit", "lease", "rental", "eviction", "tenant"],
-        "immigration": ["visa", "immigration", "citizen", "application", "status", "deadline"],
-        "employment": ["job", "work", "employer", "termination", "wages", "discrimination"],
-    }
-
-    relevant_count = 0
-    keywords = domain_keywords.get(domain, [])
-    for entry in conv_log:
-        if entry["role"] == "agent":
-            content = entry.get("content", "").lower()
-            if any(kw in content for kw in keywords):
-                relevant_count += 1
-
-    relevance_score = min(100, 30 + relevant_count * 12)
-    scores["relevance"] = relevance_score
+        for line in response_text.strip().split("\n"):
+            line = line.strip()
+            if ":" in line:
+                key, value = line.split(":", 1)
+                key = key.strip().lower()
+                try:
+                    scores[key] = int(value.strip())
+                except ValueError:
+                    pass
+    except Exception as e:
+        print(f"Warning: LLM scoring failed: {e}")
 
     return scores
 
@@ -183,33 +148,33 @@ def format_conversation_markdown(
 ) -> str:
     """Format conversation as markdown."""
     lines = [
-        f"# Legal Intake Conversation",
-        f"",
+        "# Legal Intake Conversation",
+        "",
         f"**Domain:** {domain}",
         f"**Personality:** {personality}",
         f"**Session:** {session_id}",
         f"**Status:** {'✅ Complete' if success else '❌ Incomplete'}",
         f"**Turns:** {turns}",
-        f"",
+        "",
     ]
 
     if scores:
         lines.extend(
             [
-                f"## Scores",
-                f"",
-                f"| Metric | Score |",
-                f"|--------|-------|",
+                "## Scores",
+                "",
+                "| Metric | Score |",
+                "|--------|-------|",
                 f"| Fluidity | {scores.get('fluidity', 0)}/100 |",
                 f"| Empathy | {scores.get('empathy', 0)}/100 |",
                 f"| Helpfulness | {scores.get('helpfulness', 0)}/100 |",
                 f"| Relevance | {scores.get('relevance', 0)}/100 |",
                 f"| Completion | {scores.get('completion', 0)}/100 |",
-                f"",
+                "",
             ]
         )
 
-    lines.append(f"---")
+    lines.append("---")
     lines.append("")
 
     for entry in conv_log:
@@ -324,27 +289,45 @@ async def main():
     parser = argparse.ArgumentParser(description="Collect conversation corpus")
     parser.add_argument("--output-dir", "-o", default="./corpus", help="Output directory")
     parser.add_argument(
-        "--domains", "-d", nargs="*", default=list(DOMAINS.keys()), help="Domains to test"
+        "--domains", "-d", nargs="*", help="Domains to test (use --all-domains for all)"
     )
     parser.add_argument(
-        "--personalities", "-p", nargs="*", default=["informed"], help="Personalities to test"
+        "--personalities",
+        "-p",
+        nargs="*",
+        help="Personalities to test (use --all-personas for all)",
+    )
+    parser.add_argument("--all-domains", action="store_true", help="Run all available domains")
+    parser.add_argument(
+        "--all-personas", action="store_true", help="Run all available personalities"
     )
     parser.add_argument("--max-turns", "-t", type=int, default=25, help="Max turns")
     args = parser.parse_args()
+
+    # Handle --all-domains and --all-personas
+    if args.all_domains:
+        domains = list(DOMAINS.keys())
+    else:
+        domains = args.domains if args.domains else list(DOMAINS.keys())
+
+    if args.all_personas:
+        personalities = [p.value for p in PersonalityType]
+    else:
+        personalities = args.personalities if args.personalities else ["informed"]
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"Collecting corpus to {output_dir}")
-    print(f"Domains: {args.domains}")
-    print(f"Personalities: {args.personalities}")
+    print(f"Domains: {domains}")
+    print(f"Personalities: {personalities}")
     print()
 
     results = []
     all_scores = []
 
-    for domain in args.domains:
-        for personality_name in args.personalities:
+    for domain in domains:
+        for personality_name in personalities:
             try:
                 personality = PersonalityType(personality_name)
             except ValueError:
@@ -357,8 +340,14 @@ async def main():
                 domain, personality, args.max_turns
             )
 
-            # Generate scores
-            scores = score_conversation(conv_log, domain)
+            # Generate scores using LLM
+            scoring_config = LLMConfig(
+                provider=os.getenv("AGENT_PROVIDER", "nvidia"),
+                model=os.getenv("AGENT_MODEL", "moonshotai/kimi-k2-instruct-0905"),
+            )
+            scoring_llm = get_facade(config=scoring_config)
+            scores = await score_conversation_llm(scoring_llm, conv_log, domain)
+            scoring_llm.close()
 
             # Save to markdown with scores
             markdown = format_conversation_markdown(
